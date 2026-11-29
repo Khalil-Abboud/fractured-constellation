@@ -1,9 +1,6 @@
 'use strict';
 
-function playerNamedText(text){
- if(!state.playerName||typeof text!=='string')return text;
- return text.replace(/\b(?:Shadow|SHADOW)\b(?! Slash)|شادو/gu,()=>state.playerName);
-}
+function playerNamedText(text){return text}
 
 function nameKey(name){
  return name.normalize('NFKD').replace(/\p{M}|ـ/gu,'').replace(/[أإآٱ]/g,'ا')

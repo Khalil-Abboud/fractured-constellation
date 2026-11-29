@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="styles/cinematic-battle.css?v=analysis-and-healing-1">
   <link rel="stylesheet" href="styles/battle-layout.css?v=skill-hover-1">
 <link rel="stylesheet" href="styles/market.css">
+<link rel="stylesheet" href="styles/friend-duel.css?v=1">
   <style>
     #startup-loading:not([hidden]){position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:#090f1d;color:#fff0c5;padding:1.25rem;font:500 1rem/1.45 system-ui,sans-serif;text-align:center}
     #startup-loading div{width:min(100%,28rem)}
@@ -56,7 +57,7 @@
   <header id="topbar"><button id="dev-button" class="dev-corner" type="button" aria-label="Development tools">⚙</button><div id="objective">PROTOTYPE · CHAPTER I</div><div class="top-actions"><button id="stats-button" class="small-button" type="button">Stats</button><button id="music-toggle" class="small-button" type="button" aria-controls="music-panel" aria-expanded="false">Music: On</button><button id="restart" class="small-button" type="button">Restart</button><button id="fullscreen" class="small-button" type="button">Fullscreen</button></div></header>
   <section id="viewport" aria-label="Top-down fantasy role-playing game">
     <canvas id="canvas" width="1024" height="576"></canvas>
-    <div id="title-screen" class="layer"><div class="title-wrap"><p id="title-kicker" class="kicker">A classic top-down RPG prototype</p><h1 id="game-title">The Fractured<br>Constellation</h1><p id="chapter-subtitle" class="subtitle">Chapter I · Ashes Beneath the Stars</p><div id="language-select" aria-label="Language"><button class="language-button selected" data-lang="en" type="button">English</button><button class="language-button" data-lang="ar" type="button">العربية</button></div><button id="new-game" class="main-button" type="button">New Game</button><p id="controls-help" class="subtitle">Move: arrows / WASD · Interact: click nearby action or Z · Sprint: hold Left Shift</p></div></div>
+    <div id="title-screen" class="layer"><div class="title-wrap"><p id="title-kicker" class="kicker">A classic top-down RPG prototype</p><h1 id="game-title">The Fractured<br>Constellation</h1><p id="chapter-subtitle" class="subtitle">Chapter I · Ashes Beneath the Stars</p><div id="language-select" aria-label="Language"><button class="language-button selected" data-lang="en" type="button">English</button><button class="language-button" data-lang="ar" type="button">العربية</button></div><button id="continue-game" class="main-button" type="button">Resume</button><button id="challenge-friend" class="small-button" type="button">Challenge a friend</button><button id="new-game" class="main-button" type="button">New Game</button><p id="controls-help" class="subtitle">Move: arrows / WASD · Interact: click nearby action or Z · Sprint: hold Left Shift</p></div></div>
     <div id="map-hud" class="layer hidden"><div id="prompt" class="hidden">Press A to talk</div><div id="joystick" aria-label="Movement joystick"><div id="joystick-knob"></div></div></div>
     <div id="dialogue" class="layer hidden" aria-live="polite"><div id="dialogue-box"><div id="speaker">Narrator</div><button id="dialogue-skip" type="button">Skip text</button><p id="dialogue-text"></p><div id="dialogue-options" class="hidden"></div><div id="continue">CLICK / Z / ENTER</div></div></div>
     <div id="battle-ui" class="layer hidden" aria-live="polite"><div id="battle-message">Atrox blocks the shrine.</div><div id="battle-hero-banner" aria-hidden="true"><div class="battle-portrait portrait-astro"></div><span id="astro-status-name">ASTRO</span><span class="battle-level"><span id="level-label">LV.</span> <strong id="level-text">1</strong></span></div><div id="battle-bottom"><div id="command-window" class="blue-window"><div id="battle-playback" class="hidden"><button id="battle-fast" type="button">HOLD ⏩ ×3</button></div><div id="battle-auto-status" class="hidden" role="status"></div><div id="command-list"></div></div><div id="status-window" class="blue-window"><div class="battle-portrait status-portrait portrait-astro"></div><div class="stat"><span id="hp-label">HP</span><strong id="hp-text">84</strong><div class="meter"><span id="hp-meter" class="hp" style="width:100%"></span></div></div><div class="stat"><span id="ap-label">AP</span><strong id="ap-text">36</strong><div class="meter"><span id="ap-meter" class="ap" style="width:100%"></span></div></div></div></div></div>
@@ -66,7 +67,7 @@
 
     <div id="dev-auth-screen" class="layer hidden" role="dialog" aria-modal="true" aria-labelledby="dev-auth-title"><form id="dev-auth-form" class="dev-auth-wrap"><h2 id="dev-auth-title">Prove you’re Khalil</h2><label id="dev-password-label" for="dev-password">Password</label><input id="dev-password" type="password" inputmode="numeric" maxlength="8" autocomplete="off" aria-describedby="dev-auth-error"><p id="dev-auth-error" role="alert"></p><div class="dev-auth-actions"><button id="dev-auth-confirm" class="small-button" type="submit">Unlock</button><button id="dev-auth-cancel" class="small-button" type="button">Cancel</button></div></form></div>
     <div id="dev-screen" class="layer hidden" role="dialog" aria-modal="true" aria-labelledby="dev-title"><div class="stats-wrap"><h2 id="dev-title"></h2><p id="dev-copy" class="stats-tip"></p><div class="dev-panel-actions"><button id="dev-close" class="small-button" type="button">Close</button><button id="skip-text" class="small-button" type="button">Skip text</button></div><div id="dev-gold"></div><p id="dev-gold-message" class="stats-tip" aria-live="polite"></p><div id="dev-levels"></div><p id="dev-level-message" class="stats-tip" aria-live="polite"></p><div id="dev-list" class="dev-grid"></div></div></div>
-    <div id="save-notice" class="hidden" aria-live="polite"></div><button id="continue-game" class="main-button hidden" type="button">Continue</button>
+    <div id="save-notice" class="hidden" aria-live="polite"></div>
     <div id="game-buttons" class="layer hidden"><button id="back-button" type="button" aria-label="Back or sprint">B</button><button id="action-button" type="button" aria-label="Interact or confirm">A</button></div>
     <div id="fade"></div><div id="flash"></div>
   </section>
@@ -83,10 +84,10 @@
 <script src="assets/audio/sanctum-02.js"></script>
 <script src="scripts/visual-art.js?v=checkpoint-commander-1"></script>
 <script src="scripts/interiors.js?v=manor-chest-1"></script>
-<script src="scripts/player-name.js?v=shadow-allowed-1"></script>
+<script src="scripts/player-name.js?v=canonical-shadow-1"></script>
 <script src="scripts/core.js?v=boss-health-3"></script>
 <script src="scripts/journey.js?v=steady-party-attacks-1"></script>
-<script src="scripts/asterford.js?v=player-name-1"></script>
+<script src="scripts/asterford.js?v=campaign-1"></script>
 <script src="scripts/eastern-march.js?v=arena-balance-2"></script>
 <script src="scripts/skill-effects.js?v=combat-contact-1"></script>
 <script src="scripts/battle.js?v=boss-health-3"></script>
@@ -94,9 +95,11 @@
 <script src="scripts/battle-controls.js?v=elaris-original-audio"></script>
 <script src="scripts/developer-tools.js?v=merchants-score-1"></script>
 <script src="scripts/audio-settings.js?v=mixer-1"></script>
-<script src="scripts/interface-input.js?v=boss-health-3"></script>
+<script src="scripts/interface-input.js?v=campaign-1"></script>
 <script src="scripts/cinematic-battle.js?v=boss-health-3"></script>
-<script src="scripts/soundtrack.js?v=battle-restart-1"></script>
+<script src="scripts/soundtrack.js?v=friend-duel-1"></script>
+<script src="scripts/campaign-menu.js?v=1"></script>
+<script src="scripts/friend-duel.js?v=1"></script>
 <script src="scripts/startup-assets.js?v=1"></script>
 </body>
 </html>

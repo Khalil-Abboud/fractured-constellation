@@ -66,6 +66,7 @@ function battleTheme(b){
  return isRecurringBattle(b)?'skirmish':'boss-battle';
 }
 function contextualTheme(request){
+ if(state.mode==='duel')return 'skirmish';
  const b=state.battle,scene=state.scene;
  if(state.mode==='cutscene'&&state.innRestSession===state.session)return 'inn-rest';
  // Victory dialogue is still part of a recurring encounter until the map returns.

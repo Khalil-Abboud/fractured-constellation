@@ -1,0 +1,15 @@
+.duel-dialog{box-sizing:border-box;width:min(780px,94vw);max-height:88vh;overflow:auto;background:#101a30;color:#fff0cf;border:2px solid #d9b776;border-radius:12px;padding:clamp(12px,3vw,26px);font:500 .95rem/1.4 system-ui,sans-serif}
+.duel-dialog::backdrop{background:#070c18dc}
+.duel-dialog header,.duel-controls{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.duel-dialog h2,.duel-dialog h3{margin:0;color:#efcb89}
+.duel-dialog input,.duel-dialog select{min-width:0;max-width:100%;font:inherit;padding:6px;border:1px solid #927a58;border-radius:5px;background:#17233d;color:#fff0cf}
+.duel-teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-block:10px}
+.duel-card{position:relative;background:#1b2742;border:1px solid #635674;border-radius:8px;margin-block:6px;padding:8px;display:grid;grid-template-columns:36px minmax(0,1fr);gap:4px 8px}
+.duel-card img{width:36px;height:36px;object-fit:cover;grid-row:span 2}
+.duel-card select,.duel-card .duel-gear{grid-column:1/-1}
+.duel-gear{font-size:.72rem;color:#c0c9dd}
+.duel-fallen{opacity:.55}
+.duel-hit,.duel-heal{position:absolute;inset:4px auto auto 45%;font-size:1.65rem;text-shadow:0 2px 3px #080a12;color:#ff9e9e}
+.duel-heal{color:#9ef7ad}
+#title-screen #continue-game{position:static;transform:none;margin:4px}
+#title-screen #challenge-friend{margin:4px}
