@@ -66,6 +66,7 @@ function enemyFrame(key, attack=false) {
  return visualImage('enemies/' + key + (attack ? '-attack' : '') + '.png');
 }
 function enemyArtHeight(enemy) {
+ if(state.battle?.duel)return heroBattleHeights[enemy.name]?.idle||52;
  if (['Ironback','Glasswing','The Beast'].includes(enemy.name)) return 69;
  return /Wisp|Crawler|Bat|Viper|Beetle|Echo/.test(enemy.name) ? 40 : 49;
 }
@@ -107,7 +108,7 @@ function paintBattlefield(b) {
 }
 function battleScenery(b) {
  if (!b.kind && !b.scenario) return 'raid';
- if (/^arena/.test(b.scenario)) return 'arena';
+ if (b.duel||/^arena/.test(b.scenario)) return 'arena';
  if (b.scenario==='abomination') return 'bellhaven-night';
  if (b.scenario==='townRaid') return 'raid';
  if (b.scenario==='venom') return 'manor-night';

@@ -237,7 +237,7 @@ drawBattle=function(){
  const b=state.battle,positions=battleEnemyPositions(b);drawEncounterBackdrop(b);
  b.enemies.forEach((e,i)=>{
   let opacity=1;
-  if(e.hp<=0){
+  if(e.hp<=0&&!b.duel){
    const f=b.skillFx;
    if(!f?.targets.includes(i)||!SKILLS[f.id]?.power)return;
    opacity=1-fxUnit(((state.time-f.start)/f.duration-IMPACT_PHASE)/.19);
@@ -245,10 +245,11 @@ drawBattle=function(){
   }
   const pos=positions[i],hit=enemyDamageActive(b,i),shake=(b.enemyShake||hit)&&hit?Math.sin(state.time/15)*5:0;
   ctx.save();ctx.globalAlpha*=opacity;ctx.translate(pos[0]+shake,pos[1]);if(enemyDamageFlash(b,i))ctx.filter='brightness(4) saturate(0)';
-  const hasBattleArt=e.name==='Michou'||e.name==='Venom';
+  const hasBattleArt=b.duel||e.name==='Michou'||e.name==='Venom';
   if(hasBattleArt){
    const pose=state.time<(e.attackPoseUntil||0)?'action':e.attackPoseReady?'ready':'idle';
-   drawBattleHero(e.name,0,0,pose,false,true);
+   drawBattleHero(e.name,0,0,pose,e.hp<=0,true);
+   if(e.hp>0&&b.enemyWard)drawOrbitWard(e.name,0,0,state.time);
   }else if(!paintBattleEnemy(e,i)){
    ctx.scale(1.5,1.5);
    if(e.name.includes('Wolf')||e.name.includes('Hound')){rect(-12,-9,24,13,e.color);rect(-17,-15,12,11,e.color);rect(-17,-21,4,9,'#687683');rect(-9,-21,4,8,'#687683');rect(-10,2,4,10,'#34414e');rect(7,2,4,10,'#34414e');rect(-18,-13,3,2,'#dc7b6b')}
@@ -257,7 +258,7 @@ drawBattle=function(){
    else drawBody(0,0,entity(e.name,0,0,e.color));
   }
   ctx.restore();
-  if(e.hp>0&&i===state.target){const markerY=pos[1]-(hasBattleArt?54:enemyArtHeight(e)+6);ctx.fillStyle='#f9da6f';ctx.beginPath();ctx.moveTo(pos[0]-5,markerY);ctx.lineTo(pos[0]+5,markerY);ctx.lineTo(pos[0],markerY+7);ctx.fill()}
+  if(e.hp>0&&i===state.target&&(!b.duel||!b.busy)){const markerY=pos[1]-(b.duel?enemyArtHeight(e):hasBattleArt?54:enemyArtHeight(e)+6);ctx.fillStyle='#f9da6f';ctx.beginPath();ctx.moveTo(pos[0]-5,markerY);ctx.lineTo(pos[0]+5,markerY);ctx.lineTo(pos[0],markerY+7);ctx.fill()}
   if(b.magic&&(i===state.target||b.magicTargets?.includes(i))){ctx.strokeStyle='#ddd0ff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(pos[0],pos[1]-7,26,0,Math.PI*2);ctx.stroke()}
  });
  state.party.forEach((h,i)=>{

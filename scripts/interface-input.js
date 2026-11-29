@@ -15,7 +15,7 @@ let knownEnemies=new Set(),testKnownEnemies=new Set();
 try{const saved=JSON.parse(localStorage.getItem(ENEMY_KNOWLEDGE_KEY)||'[]');if(Array.isArray(saved))knownEnemies=new Set(saved.filter(x=>typeof x==='string'))}catch(_){}
 function enemyKnowledgeKey(enemy){if(enemy.name==='The Beast')return 'The Abomination';return enemy.name.replace(/\s+(?:[A-D]|\d+)$/,'').trim()}
 function rememberDefeatedEnemies(b){
- if(!b?.kind)return;
+ if(!b?.kind||b.duel)return;
  const known=state.devTesting?testKnownEnemies:knownEnemies;
  const previousSize=known.size;
  for(const enemy of b.enemies){

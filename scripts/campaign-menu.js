@@ -20,6 +20,7 @@ function writeCampaign(record){
  try{localStorage.setItem(CAMPAIGN_SAVE,JSON.stringify(record))}catch(_){}
 }
 function saveCampaignProgress(){
+ if(state.battle?.duel)return;
  const inBattle=state.mode==='battle'&&state.battle&&!state.battle.busy&&!state.battle.auto&&!state.battle.enemyActing;
  if((state.mode!=='map'&&!inBattle)||!state.player||state.finalePlaying)return;
  const playerIndex=state.entities.indexOf(state.player);
@@ -156,6 +157,7 @@ languageDialog.querySelectorAll('[data-lang]').forEach(button=>button.addEventLi
  try{localStorage.setItem(CAMPAIGN_LANG,chosenLanguage)}catch(_){}
  applyLanguage();
  languageDialog.close();
+ openDuelInvitation();
 }));
 applyLanguage();
 updateContinueButton();

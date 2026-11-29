@@ -257,7 +257,9 @@ function paintBattleContact(b,hit,now){
 function paintSkillFrame(b,f,t){
  if(!imageReady(effectFrames[effectMotifs[f.id]]))return false;
  const ink=effectInk[SKILLS[f.id]?.hero]||'#96de79';
- const origin=effectHeroPoint(b,f.actor),source=[origin[0]-10,origin[1]-1];
+ const ownPoint=f.enemySide?i=>effectTargetPoint(b,i):i=>effectHeroPoint(b,i);
+ const rivalPoint=f.enemySide?i=>effectHeroPoint(b,i):i=>effectTargetPoint(b,i);
+ const origin=ownPoint(f.actor),source=[origin[0]+(f.enemySide?10:-10),origin[1]-1];
  const pulse=Math.sin(t*Math.PI);
  ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
  if(f.id!=='poisonTick'&&SKILLS[f.id]?.hero!=='Shadow')castGather(source,t,ink);
@@ -265,9 +267,9 @@ function paintSkillFrame(b,f,t){
   effectHalo(218,71,67,'#6464c1',pulse*.52);
   effectStamp('galaxy',218,71,38+pulse*81,-.25+t*.8,pulse);
  }
- for(const i of f.targets)paintTargetSkill(f,i,source,effectTargetPoint(b,i),t,ink);
+ for(const i of f.targets)paintTargetSkill(f,i,source,(f.ownTarget?ownPoint:rivalPoint)(i),t,ink);
  for(const i of f.allies){
-  const [x,y]=effectHeroPoint(b,i);
+  const [x,y]=ownPoint(i);
   if(f.id==='shield'){
    ctx.save();ctx.globalAlpha*=pulse;ctx.strokeStyle='#c9f6ff';ctx.lineWidth=1.4;
    ctx.beginPath();ctx.ellipse(x,y,18+t*4,27+t*5,0,-Math.PI/2,-Math.PI/2+Math.PI*2*fxUnit(t/.55));ctx.stroke();ctx.restore();

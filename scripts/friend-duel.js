@@ -2,9 +2,8 @@
 
 function duelRoster(){
  const saved=readCampaign()?.data||readStoredCheckpoint();
- if(!saved?.party?.length)return null;
- const items=Object.fromEntries(Object.entries(REMEDIES).map(([id,item])=>[id,saved[item.field]??saved.inventory?.[id]??0]));
- return {party:saved.party.map(({name,level,equipment})=>({name,level,equipment})),items};
+ const party=saved?.party?.length?saved.party:[{name:'Astro',level:1,equipment:{weapon:'oldStaff'}}];
+ return {party:party.map(({name,level,equipment})=>({name,level,equipment}))};
 }
 
 function duelTeam(roster){
@@ -17,14 +16,12 @@ function duelTeam(roster){
   const stats=heroStats({name:hero.name,level:hero.level,equipment});
   party.push({name:hero.name,level:hero.level,equipment,stats,hp:stats.hp,ap:stats.ap});
  }
- const items=Object.fromEntries(Object.keys(REMEDIES).map(id=>[id,Number.isSafeInteger(roster.items?.[id])?Math.max(0,roster.items[id]):0]));
- return {party,items};
+ return {party};
 }
 
-function duelActions(hero,team){
+function duelActions(hero){
  const skills=Object.entries(SKILLS).filter(([,s])=>s.hero===hero.name&&s.level<=hero.level&&s.cost<=hero.ap).map(([id])=>id);
- return ['attack','guard',...(hero.name==='Astro'?['focus']:[]),...skills,
-  ...Object.keys(REMEDIES).filter(id=>team.items[id]>0).map(id=>'item:'+id)];
+ return ['attack','guard',...(hero.name==='Astro'?['focus']:[]),...skills];
 }
 
 function duelTurnOrder(teams,random=Math.random){
@@ -50,7 +47,7 @@ function resolveDuelRound(teams,orders,round,random=Math.random){
   const living=rival.party.filter(h=>h.hp>0);
   if(!hero.hp||!living.length)continue;
   const event={side,index,action:'attack',hits:[]};
-  const record=(teamSide,hero,amount)=>event.hits.push({side:teamSide,index:teams[teamSide].party.indexOf(hero),hp:hero.hp,ap:hero.ap,amount});
+  const record=(teamSide,hero,amount,critical=false)=>event.hits.push({side:teamSide,index:teams[teamSide].party.indexOf(hero),hp:hero.hp,ap:hero.ap,amount,critical});
   if(hero.poison?.turns>0){
    const damage=Math.min(hero.hp,hero.poison.damage);
    hero.hp-=damage;hero.poison.turns--;
@@ -59,29 +56,21 @@ function resolveDuelRound(teams,orders,round,random=Math.random){
    if(!hero.hp)continue;
   }
   const plan=orders[side]?.[index];
-  let action=duelActions(hero,team).includes(plan?.action)?plan.action:'attack';
+  let action=duelActions(hero).includes(plan?.action)?plan.action:'attack';
   if(hero.seal>=round&&SKILLS[action])action='attack';
   event.action=action;
-  const skill=SKILLS[action],itemId=action.startsWith('item:')?action.slice(5):null,item=REMEDIES[itemId];
+  const skill=SKILLS[action];
   const target=rival.party[plan?.target]?.hp>0?rival.party[plan.target]:living[0];
   const targets=skill?.all?living:[target];
+  event.targets=targets.map(h=>rival.party.indexOf(h));
   if(skill)hero.ap-=skill.cost;
   if(action==='guard'||action==='focus'){
    hero.guard=true;
    if(action==='focus')hero.ap=Math.min(hero.stats.ap,hero.ap+8+Math.floor(hero.stats.magic*.10));
-  }else if(item){
-   team.items[itemId]--;
-   const eligible=team.party.filter(h=>item.resource==='hp'||h.hp>0);
-   for(const ally of item.all?eligible:[eligible.includes(team.party[plan?.target])?team.party[plan.target]:hero]){
-    const before=ally[item.resource];
-    ally[item.resource]=Math.min(ally.stats[item.resource],before+item.heal);
-    record(side,ally,item.resource==='hp'?ally.hp-before:0);
-   }
-  }else if(skill?.kind==='shield')team.ward=round+1;
+  }else if(skill?.kind==='shield')team.ward=event.ward=round+1;
   else if(skill?.kind==='analyze')event.analysis={index:rival.party.indexOf(target),success:random()<.90};
   else if(skill?.kind==='steal'){
-   const purse=Object.keys(REMEDIES).find(id=>rival.items[id]>0);
-   if(purse&&random()<.75){rival.items[purse]--;team.items[purse]++;event.stolen=purse}
+   event.failed=true;
   }else if(skill?.kind==='heal'){
    const ally=team.party.filter(h=>h.hp>0).sort((a,b)=>a.hp/a.stats.hp-b.hp/b.stats.hp)[0],before=ally.hp;
    ally.hp=Math.min(ally.stats.hp,ally.hp+Math.floor(hero.stats.magic*1.5));
@@ -95,12 +84,12 @@ function resolveDuelRound(teams,orders,round,random=Math.random){
    for(const victim of targets){
     const defense=victim.stats.defense*(victim.sabotage>=round?.70:1)*(1-(skill?.pierce||0));
     const critical=random()<CRIT_CHANCE;
-    const hit=Math.max(1,Math.floor((power-defense)*(.5+random()*.5)*(critical?CRIT_MULTIPLIER:1)));
+    const hit=Math.max(1,Math.floor((power*(critical?CRIT_MULTIPLIER:1)-defense)*(.5+random()*.5)));
     const damage=Math.min(victim.hp,Math.max(1,Math.floor(hit*(rival.ward>=round?.75:1)*(victim.guard?.5:1))));
     victim.hp-=damage;removed+=damage;
     if(victim.hp&&skill?.poison)victim.poison={turns:skill.poison,damage:Math.max(1,Math.floor(hero.stats.attack*.18))};
     if(victim.hp&&skill?.weaken)victim.weaken=round+2;
-    record(1-side,victim,-damage);
+    record(1-side,victim,-damage,critical);
    }
    if(skill?.drain){
     const before=hero.hp;
@@ -108,7 +97,7 @@ function resolveDuelRound(teams,orders,round,random=Math.random){
     record(side,hero,hero.hp-before);
    }
   }
-  event.ap=hero.ap;events.push(event);
+  event.ap=hero.ap;event.guard=!!hero.guard;events.push(event);
  }
  return events;
 }
@@ -136,6 +125,8 @@ function renderDuel(){
  const room=duelRoom;
  if(!room)return;
  const {dialog,teams,side}=room;
+ if(teams&&!room.ended)return;
+ if(!dialog.open)dialog.showModal();
  dialog.replaceChildren();
  const header=duelElement('header');
  header.append(duelElement('h2',tr('Challenge a friend','تحدي صديق')),duelButton(tr('Back','رجوع'),closeDuel));
@@ -153,55 +144,22 @@ function renderDuel(){
   const join=duelButton(tr('Join room','انضمام'),()=>connectDuel(code.value.trim().toLowerCase()));
   create.disabled=join.disabled=room.connecting||!room.roster;
   controls.append(create,code,join);
-  if(room.host&&room.connecting)controls.append(duelButton(tr('Copy code','نسخ الرمز'),async()=>{
-   try{await navigator.clipboard.writeText(room.code)}catch(_){code.focus();code.select()}
-  }));
+  if(room.host&&room.connecting){
+   const invite=new URL(location.href);
+   invite.hash='duel='+room.code;
+   const link=duelElement('input');
+   link.value=invite.href;link.readOnly=true;link.dir='ltr';
+   link.setAttribute('aria-label',tr('Invitation link','رابط الدعوة'));
+   const copyInvite=(field)=>async()=>{
+    try{await navigator.clipboard.writeText(field.value);status.textContent=tr('Copied.','تم النسخ.')}
+    catch(_){field.focus();field.select()}
+   };
+   controls.append(duelButton(tr('Copy code','نسخ الرمز'),copyInvite(code)),link,
+    duelButton(tr('Copy invitation','نسخ رابط الدعوة'),copyInvite(link)));
+  }
   dialog.append(controls);
   return;
  }
- const grid=duelElement('div','','duel-teams');
- for(const teamSide of [side,1-side]){
-  const own=teamSide===side,team=teams[teamSide];
-  const column=duelElement('section');
-  column.append(duelElement('h3',own?tr('Your team','فريقك'):tr('Friend’s team','فريق صديقك')));
-  team.party.forEach((hero,index)=>{
-   const card=duelElement('article','','duel-card');
-   if(hero.hp<=0)card.classList.add('duel-fallen');
-   const portrait=duelElement('img');
-   portrait.src='assets/portraits/'+hero.name.toLowerCase()+'-stats.png';portrait.alt='';
-   const displayName=speakerLabel(hero.name);
-   const known=own||room.revealed.has(index)||!hero.hp;
-   const vitals=duelElement('span',known?'HP '+hero.hp+'/'+hero.stats.hp+' · AP '+hero.ap+'/'+hero.stats.ap:'HP ?');
-   card.append(portrait,duelElement('strong',displayName+' · '+tr('Lv ','مستوى ')+hero.level),vitals,
-    duelElement('span',Object.values(hero.equipment).map(id=>tr(GEAR[id].en,GEAR[id].ar)).join(' · '),'duel-gear'));
-   if(own&&hero.hp>0&&!room.locked&&!room.ended){
-    const action=duelElement('select'),target=duelElement('select');
-    action.setAttribute('aria-label',tr('Action for ','أمر ')+displayName);
-    target.setAttribute('aria-label',tr('Target for ','هدف ')+displayName);
-    for(const id of duelActions(hero,team)){
-     const suffix=SKILLS[id]?' · '+SKILLS[id].cost+' AP':id.startsWith('item:')?' ×'+team.items[id.slice(5)]:'';
-     const option=duelElement('option',duelActionName(id)+suffix);option.value=id;action.append(option);
-    }
-    const fillTargets=()=>{
-     target.replaceChildren();
-     const allies=action.value.startsWith('item:');
-     (allies?team:teams[1-side]).party.forEach((candidate,i)=>{
-      if(!allies&&candidate.hp<=0)return;
-      const option=duelElement('option',speakerLabel(candidate.name));option.value=i;target.append(option);
-     });
-     target.disabled=['guard','focus','shield','starMend'].includes(action.value)||!!SKILLS[action.value]?.all||!!REMEDIES[action.value.slice(5)]?.all;
-    };
-    action.onchange=fillTargets;fillTargets();
-    card.append(action,target);
-    room.inputs[index]={action,target};
-   }
-   const current=room.event?.hits.find(hit=>hit.side===teamSide&&hit.index===index&&hit.amount!==0);
-   if(current)card.append(duelElement('b',(current.amount>0?'+':'')+current.amount,current.amount>0?'duel-heal':'duel-hit'));
-   column.append(card);
-  });
-  grid.append(column);
- }
- dialog.append(grid);
  if(room.outcome!==undefined){
   const result=duelElement('section','','duel-result');
   const draw=room.outcome===null;
@@ -221,15 +179,6 @@ function renderDuel(){
   actions.append(again,duelButton(tr('Main menu','القائمة الرئيسية'),closeDuel));
   result.append(actions);dialog.append(result);
  }
- if(!room.locked&&!room.ended)dialog.append(duelButton(tr('Lock in orders','تأكيد أوامر الجولة'),()=>{
-  const orders=teams[side].party.map((h,i)=>{
-   const input=room.inputs[i];
-   return h.hp>0&&input?{action:input.action.value,target:Number(input.target.value)}:null;
-  });
-  room.locked=true;room.status=tr('Waiting for your friend…','بانتظار صديقك…');renderDuel();
-  if(room.host){room.orders[0]=orders;advanceDuel(room)}
-  else room.connection.send({type:'orders',match:room.match,round:room.round,orders});
- }));
 }
 
 function closeDuel(){
@@ -239,7 +188,15 @@ function closeDuel(){
  clearTimeout(room.timeout);
  room.peer?.destroy();
  room.dialog.remove();
- if(state.mode==='duel'){state.mode='title';stopMusic()}
+ if(state.battle?.duel){
+  stopMusic();
+  abortCurrentFlow();
+  Object.assign(state,room.previousState,{mode:'title'});
+  ui.title.classList.remove('hidden');
+  $('game').classList.remove('duel-battle');
+  hideSkillTooltip();
+  applyLanguage();
+ }
  $('challenge-friend').focus();
 }
 function duelError(room){
@@ -251,7 +208,7 @@ function duelError(room){
  if(room.ended){room.status=tr('Your friend left the room.','غادر صديقك الغرفة.');renderDuel();return}
  room.ended=!!room.teams;
  room.status=tr('Room connection lost. Check the code or try again.','تعذّر اتصال الغرفة. تحقق من الرمز أو حاول مجددًا.');
- if(state.mode==='duel')stopMusic();
+ if(state.battle?.duel){stopMusic();state.battle.busy=true;renderCommands()}
  renderDuel();
 }
 function peerClient(){
@@ -280,7 +237,7 @@ async function connectDuel(code){
  try{
   const Peer=await peerClient();
   if(duelRoom!==room||!room.connecting||room.attempt!==attempt)return;
-  const peer=room.host?new Peer('fractured-duel-'+room.code):new Peer();
+  const peer=room.host?new Peer('fractured-duel-battle-'+room.code):new Peer();
   room.peer=peer;
   peer.on('error',()=>{if(room.peer===peer)duelError(room)});
   peer.on('open',()=>{
@@ -288,7 +245,7 @@ async function connectDuel(code){
    if(room.host){
     clearTimeout(room.timeout);
     room.status=tr('Share the room code with your friend.','شارك رمز الغرفة مع صديقك.');renderDuel();
-   }else attachDuel(room,peer.connect('fractured-duel-'+room.code,{reliable:true}));
+   }else attachDuel(room,peer.connect('fractured-duel-battle-'+room.code,{reliable:true}));
   });
   peer.on('connection',conn=>{
    if(duelRoom!==room||room.peer!==peer||!room.host||room.connection){conn.close();return}
@@ -341,10 +298,7 @@ function startDuel(room,teams,side,match=1){
  room.initialTeams??=copy(teams);
  Object.assign(room,{teams,side,match,round:1,orders:[],locked:false,playing:false,ended:false,
   outcome:undefined,event:null,nextOrders:undefined,votes:[false,false],revealed:new Set()});
- state.mode='duel';
- startMusic('battle');
- room.status=tr('Choose an order for each companion.','اختر أمرًا لكل رفيق.');
- renderDuel();
+ enterDuelBattle(room);
 }
 function advanceDuel(room){
  if(!room.orders[0]||!room.orders[1]||room.playing||room.ended)return;
@@ -357,45 +311,213 @@ async function playDuelRound(room,result){
  room.playing=true;
  for(const event of result.events){
   if(duelRoom!==room||room.ended)return;
-  room.event=event;
-  const hero=room.teams[event.side].party[event.index];
-  if(event.ap!==undefined)hero.ap=event.ap;
-  for(const hit of event.hits){
-   const target=room.teams[hit.side].party[hit.index];
-   target.hp=hit.hp;target.ap=hit.ap;
-  }
-  room.status=speakerLabel(hero.name)+' · '+duelActionName(event.action);
-  if(event.analysis&&event.side===room.side){
-   if(event.analysis.success)room.revealed.add(event.analysis.index);
-   room.status+=event.analysis.success?tr(' · Health revealed',' · كُشفت الصحة'):tr(' · Failed',' · فشل');
-  }
-  if(event.stolen)room.status+=' · '+duelActionName('item:'+event.stolen);
-  if(SKILLS[event.action])skillSound(SKILLS[event.action],event.action);
-  if(event.hits.some(hit=>hit.amount<0))soundBattleContact(impactStyle(hero.name,event.action==='attack'?null:event.action),false);
-  else if(event.hits.some(hit=>hit.amount>0))battleSfx('shield');
-  renderDuel();
-  await new Promise(resolve=>setTimeout(resolve,520));
+  await playDuelAction(room,event);
  }
  if(duelRoom!==room||room.ended)return;
- room.teams=result.teams;room.event=null;room.round++;
+ room.teams=result.teams;room.round++;
  room.orders=[undefined,room.nextOrders];room.nextOrders=undefined;room.playing=false;
  const alive=room.teams.map(team=>team.party.some(h=>h.hp>0));
  room.ended=!alive.every(Boolean);room.locked=room.ended;
- room.status=room.ended?(alive[room.side]?tr('Victory','انتصار'):alive[1-room.side]?tr('Defeat','هزيمة'):tr('Draw','تعادل')):tr('Round ','الجولة ')+room.round;
  if(room.ended){
   room.outcome=alive[0]?0:alive[1]?1:null;
+  room.status=alive[room.side]?tr('Victory','انتصار'):alive[1-room.side]?tr('Defeat','هزيمة'):tr('Draw','تعادل');
   stopMusic();
- }
- renderDuel();
- if(room.host&&room.ended)tryDuelRematch(room);
+  renderDuel();
+  if(room.host)tryDuelRematch(room);
+ }else beginDuelRound(room);
 }
-$('challenge-friend').addEventListener('click',()=>{
+
+function openFriendDuel(code=''){
  if(duelRoom||state.mode!=='title')return;
  const roster=duelRoster(),dialog=duelElement('dialog','','duel-dialog');
- const status=roster?tr('Create a room or enter your friend’s code.','أنشئ غرفة أو أدخل رمز غرفة صديقك.'):tr('Save your party in the story to unlock friend battles.','احفظ فريقك في القصة لفتح تحدي الأصدقاء.');
- duelRoom={dialog,roster,status,inputs:[],revealed:new Set()};
+ const status=code?tr('You were invited. Select Join to enter the room.','لقد تلقيت دعوة. اختر انضمام لدخول الغرفة.'):tr('Create a room or enter your friend’s code.','أنشئ غرفة أو أدخل رمز غرفة صديقك.');
+ duelRoom={dialog,roster,code,status};
  dialog.setAttribute('aria-label',tr('Challenge a friend','تحدي صديق'));
  dialog.onkeydown=event=>event.stopPropagation();
- dialog.oncancel=event=>{event.preventDefault();closeDuel()};
- $('game').append(dialog);renderDuel();dialog.showModal();
-});
+ dialog.oncancel=event=>{
+  event.preventDefault();
+  if(state.battle?.duel&&!duelRoom.ended)dialog.close();
+  else closeDuel();
+ };
+ $('game').append(dialog);renderDuel();
+ void peerClient().catch(()=>{});
+}
+$('challenge-friend').addEventListener('click',()=>openFriendDuel());
+function openDuelInvitation(){
+ const code=/^#duel=([a-f0-9]{12})$/i.exec(location.hash)?.[1];
+ if(!code)return;
+ const invitation=new URL(location.href);
+ invitation.hash='';
+ try{history.replaceState(null,'',invitation.href)}catch(_){}
+ openFriendDuel(code.toLowerCase());
+}
+
+function enterDuelBattle(room){
+ room.previousState??={scene:state.scene,party:state.party,battleMenu:state.battleMenu,selected:state.selected,target:state.target};
+ room.dialog.close();
+ ui.title.classList.add('hidden');
+ ui.end.classList.add('hidden');
+ ui.map.classList.add('hidden');
+ ui.battle.classList.remove('hidden');
+ $('status-window').classList.add('party-status');
+ $('game').classList.add('duel-battle');
+ state.battle={duel:true,kind:'duel',scenario:'duel',round:1,actor:0,enemies:[],healthKnowledge:[],damageNumbers:[]};
+ state.mode='battle';state.target=0;
+ ui.objective.textContent=tr('Friend duel','تحدي صديق');
+ beginDuelRound(room);
+ startMusic('battle');
+}
+function updateDuelBattleTeams(room){
+ const b=state.battle;
+ state.party=room.teams[room.side].party;
+ b.enemies=room.teams[1-room.side].party;
+ for(const hero of b.enemies)Object.assign(hero,{ar:HERO_AR[hero.name],color:colors[hero.name],maxHP:hero.stats.hp});
+ b.healthKnowledge=b.enemies.map((_,i)=>room.revealed.has(i));
+ b.round=room.round;
+ b.teamShield=room.teams[room.side].ward>=room.round;
+ b.enemyWard=room.teams[1-room.side].ward>=room.round;
+}
+function beginDuelRound(room){
+ updateDuelBattleTeams(room);
+ const b=state.battle;
+ for(const h of [...state.party,...b.enemies])h.guarding=false;
+ room.plans=new Array(state.party.length).fill(null);
+ b.busy=false;b.enemyActing=false;b.cinematicFocusUntil=0;b.keyboardTarget=null;
+ selectDuelCommander(room);
+}
+function selectDuelCommander(room){
+ const b=state.battle;
+ const next=state.party.findIndex((h,i)=>h.hp>0&&!room.plans[i]);
+ if(next>=0)b.actor=next;
+ state.battleMenu=next<0?'duel-review':'main';
+ state.selected=0;
+ const round=tr('Round ','الجولة ')+room.round+' · ';
+ setBattleMessage(round+(next<0?tr('Confirm your team’s orders or start planning again.','أكّد أوامر الفريق أو أعد اختيارها.'):
+  speakerLabel(state.party[next].name)+' · '+tr('Choose an action.','اختر حركة.')));
+ updateStats();
+ renderCommands();
+}
+function submitDuelOrders(room){
+ if(room.locked||!room.connection?.open)return;
+ const b=state.battle;
+ room.locked=true;b.busy=true;
+ setBattleMessage(tr('Orders confirmed. Waiting for your friend…','تأكدت الأوامر. بانتظار صديقك…'));
+ renderCommands();
+ if(room.host){room.orders[0]=room.plans;advanceDuel(room)}
+ else room.connection.send({type:'orders',match:room.match,round:room.round,orders:room.plans});
+}
+const duelNormalReturnToMenu=returnToCampaignMenu;
+returnToCampaignMenu=function(){
+ if(!state.battle?.duel||!duelRoom)return duelNormalReturnToMenu();
+ if(duelRoom.ended)closeDuel();
+ else if(!duelRoom.dialog.open)confirmDuelExit(duelRoom);
+};
+function confirmDuelExit(room){
+ const dialog=room.dialog;
+ dialog.replaceChildren(duelElement('h2',tr('Leave the duel?','هل تغادر التحدي؟')),
+  duelElement('p',tr('Leaving ends this match for both players.','مغادرة الغرفة تنهي المباراة للطرفين.')));
+ const actions=duelElement('div','','duel-controls');
+ actions.append(duelButton(tr('Cancel','إلغاء'),()=>dialog.close()),duelButton(tr('Main menu','القائمة الرئيسية'),closeDuel));
+ dialog.append(actions);dialog.showModal();
+}
+const duelNormalCommands=battleCommandList,duelNormalChoose=chooseCommand,duelNormalNavigate=navigateBattle;
+battleCommandList=function(){
+ if(!state.battle?.duel)return duelNormalCommands();
+ if(state.battleMenu==='item')return [['← BACK','back','رجوع →']];
+ if(state.battleMenu==='duel-review')return [
+  ['CONFIRM ORDERS','duel-confirm','تأكيد الأوامر'],['REVISE ORDERS','duel-revise','تعديل الأوامر']
+ ];
+ return duelNormalCommands();
+};
+navigateBattle=function(key){
+ if(state.battle?.duel&&state.battleMenu==='duel-review'){
+  state.selected=1-state.selected;battleSfx('menu');renderCommands();return;
+ }
+ duelNormalNavigate(key);
+};
+chooseCommand=function(action){
+ const b=state.battle,room=duelRoom;
+ if(!b?.duel)return duelNormalChoose(action);
+ if(!room||b.busy||room.locked||room.ended)return;
+ if(b.keyboardTarget){setBattleMessage(b.keyboardTarget.message);b.keyboardTarget=null}
+ if(action==='duel-confirm'){submitDuelOrders(room);return}
+ if(action==='duel-revise'){beginDuelRound(room);return}
+ if(action==='run'){confirmDuelExit(room);return}
+ if(action==='magic'||action==='item'){
+  state.battleMenu=action;state.selected=0;battleSfx('menu');
+  if(action==='item')setBattleMessage(tr('The item bag is empty in this duel.','حقيبة الأغراض فارغة في هذا التحدي.'));
+  renderCommands();return;
+ }
+ if(action==='back'){selectDuelCommander(room);return}
+ const target=b.enemies[state.target]?.hp>0?state.target:b.enemies.findIndex(h=>h.hp>0);
+ if(target<0)return;
+ if(action==='auto'){
+  room.plans=state.party.map((h,i)=>h.hp>0?(room.plans[i]||{action:'attack',target}):null);
+ }else{
+  const hero=activeHero(),command=action==='special'?'focus':action;
+  if(!duelActions(hero).includes(command)){
+   setBattleMessage(tr('This action is not available or needs more AP.','هذه الحركة غير متاحة أو تحتاج طاقة أكثر.'));return;
+  }
+  if(hero.seal>=room.round&&SKILLS[command]){
+   setBattleMessage(tr('This companion’s skills are sealed.','مهارات هذا الرفيق مختومة.'));return;
+  }
+  if(command==='pilfer'){
+   setBattleMessage(tr('There are no spoils to steal in this duel.','لا توجد غنائم للسرقة في هذا التحدي.'));return;
+  }
+  if(command==='analysis'&&room.revealed.has(target)){
+   setBattleMessage(tr('This enemy’s health is already known.','صحة هذا العدو معروفة بالفعل.'));return;
+  }
+  room.plans[b.actor]={action:command,target};
+ }
+ battleSfx('menu');selectDuelCommander(room);
+};
+
+function duelAnimationDelay(ms){return new Promise(resolve=>setTimeout(resolve,ms))}
+async function playDuelAction(room,event){
+ const b=state.battle;
+ const hero=room.teams[event.side].party[event.index],enemySide=event.side!==room.side;
+ const actorSide=enemySide?'enemy':'hero',skill=SKILLS[event.action];
+ const duration=skill?.duration||(skill?860:620);
+ const time=combatClock();
+ b.enemyActing=enemySide;
+ if(enemySide)hero.attackPoseUntil=time+duration;
+ else{b.actor=event.index;startHeroActionPose(event.index,duration)}
+ const allies=event.hits.filter(hit=>hit.side===event.side&&hit.amount>0).map(hit=>hit.index);
+ if(event.ward)allies.push(...room.teams[event.side].party.flatMap((h,i)=>h.hp>0?[i]:[]));
+ if(skill||event.action==='poisonTick'){
+  const poison=event.action==='poisonTick';
+  b.skillFx={id:event.action,actor:event.index,start:time,duration,enemySide,ownTarget:poison,
+   targets:poison?[event.index]:['heal','shield'].includes(skill.kind)?[]:event.targets,
+   allies,failed:event.failed||event.analysis?.success===false};
+  if(skill)skillSound(skill,event.action);
+ }else if(event.action==='attack')battleSfx('attack');
+ else battleSfx('shield');
+ setBattleMessage(speakerLabel(hero.name)+' · '+duelActionName(event.action));
+ renderCommands();updateStats();
+ await duelAnimationDelay(duration*IMPACT_PHASE);
+ if(duelRoom!==room||room.ended||state.battle!==b)return;
+ if(event.ap!==undefined)hero.ap=event.ap;
+ hero.guarding=event.guard;
+ if(event.ward)b[enemySide?'enemyWard':'teamShield']=true;
+ if(event.analysis&&!enemySide){
+  if(event.analysis.success)room.revealed.add(event.analysis.index);
+  b.healthKnowledge[event.analysis.index]=room.revealed.has(event.analysis.index);
+  setBattleMessage(event.analysis.success?tr('Health revealed.','كُشفت الصحة.'):tr('Analysis failed.','فشل التحليل.'));
+ }
+ if(event.failed)setBattleMessage(tr('There are no items to steal in this duel.','لا توجد أغراض للسرقة في هذا التحدي.'));
+ const enemyHits=[];
+ const impactStart=combatClock();
+ for(const hit of event.hits){
+  const target=room.teams[hit.side].party[hit.index],side=hit.side===room.side?'hero':'enemy';
+  target.hp=hit.hp;target.ap=hit.ap;
+  if(hit.amount<0){
+   if(side==='hero')triggerHeroDamageFeedback(hit.index,-hit.amount,hit.critical);
+   else enemyHits.push({index:hit.index,amount:-hit.amount,critical:hit.critical});
+  }else if(hit.amount>0)b.damageNumbers.push({side,index:hit.index,amount:hit.amount,healing:true,start:impactStart,duration:1000});
+ }
+ if(enemyHits.length)triggerEnemyDamageFeedback(enemyHits,{actor:-1,skill:event.action==='attack'?null:event.action});
+ if(event.hits.some(hit=>hit.critical))criticalImpact();
+ updateStats();
+ await duelAnimationDelay(duration*(1-IMPACT_PHASE)+180);
+ if(state.battle===b)b.enemyActing=false;
+}

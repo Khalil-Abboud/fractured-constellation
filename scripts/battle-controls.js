@@ -29,7 +29,7 @@ function syncMusicTempo(rate){
  if(audio.timer){clearInterval(audio.timer);const base=audio.mode==='battle'?230:audio.mode==='tension'?340:audio.scoreSource?400:audio.mode==='village'?470:audio.mode==='sanctum'?650:audio.mode==='panic'?350:300;audio.timer=setInterval(musicStep,base/rate)}
 }
 function holdBattleFastKey(){
- if(state.mode!=='battle'||!state.battle||battleFastKey)return;battleNow();battleFastKey=true;battleFastBattle=state.battle;syncBattlePlayback()
+ if(state.mode!=='battle'||!state.battle||state.battle.duel||battleFastKey)return;battleNow();battleFastKey=true;battleFastBattle=state.battle;syncBattlePlayback()
 }
 function releaseBattleFastKey(){
  if(!battleFastKey)return;battleNow();battleFastKey=false;if(battleFastPointer===null)battleFastBattle=null;syncBattlePlayback()
@@ -41,7 +41,7 @@ function releaseBattleFast(){
  syncBattlePlayback()
 }
 function syncBattlePlayback(){
- const b=state.battle,active=state.mode==='battle'&&!!b,fast=active&&(battleFastPointer!==null||battleFastKey)&&battleFastBattle===b;
+ const b=state.battle,active=state.mode==='battle'&&!!b&&!b.duel,fast=active&&(battleFastPointer!==null||battleFastKey)&&battleFastBattle===b;
  $('battle-fast').classList.toggle('held',!!fast);$('battle-playback').classList.toggle('hidden',!active);$('battle-auto-status').classList.toggle('hidden',!active||!b.auto);
  const status=tr('AUTO · ATTACKS ONLY','تلقائي · هجوم فقط');if($('battle-auto-status').textContent!==status)$('battle-auto-status').textContent=status;
  $('battle-auto-status').title=tr('Z / X / arrows or click empty space to stop.','Z / X / الأسهم أو النقر على مساحة فارغة للإيقاف.');
