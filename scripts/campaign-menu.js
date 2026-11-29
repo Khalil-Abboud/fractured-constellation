@@ -157,7 +157,6 @@ languageDialog.querySelectorAll('[data-lang]').forEach(button=>button.addEventLi
  try{localStorage.setItem(CAMPAIGN_LANG,chosenLanguage)}catch(_){}
  applyLanguage();
  languageDialog.close();
- openDuelInvitation();
 }));
 applyLanguage();
 updateContinueButton();

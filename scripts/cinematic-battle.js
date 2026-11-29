@@ -36,7 +36,8 @@ battleSfx=function(kind){if(kind==='hit'&&audio.ctx?.state==='running'){impactNo
 function cinematicEnemies(b){return b.kind?b.enemies:[{name:'Atrox',ar:'أتروكس',hp:b.enemyHP,maxHP:PROLOGUE_ATROX_HP}]}
 function enemyPortrait(enemy) {
  const key=enemyArtKey(enemy.name);
- const frame=key?enemyFrame(key):heroBattleArt[enemy.name]?.idle;
+ const frame=state.battle?.duel?visualImage('portraits/'+enemy.name.toLowerCase()+'-stats.png'):
+  key?enemyFrame(key):heroBattleArt[enemy.name]?.idle;
  const icon=document.createElement('img');icon.className='enemy-emblem';icon.alt='';
  icon.style.objectFit='contain';if(frame)icon.src=frame.src;
  return icon;

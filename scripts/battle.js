@@ -426,7 +426,6 @@ const enemyFormations = [
  [[161,99],[176,154],[114,186],[66,225]]
 ];
 function battleEnemyPositions(b) {
- if(b.duel)return b.enemies.map((_,i)=>{const [x,y]=heroBattlePoint(i);return [512-x,y]});
  return enemyFormations[Math.min(4,b.enemies.length)];
 }
 drawBody=function(x,y,e){

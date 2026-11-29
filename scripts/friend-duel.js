@@ -145,17 +145,11 @@ function renderDuel(){
   create.disabled=join.disabled=room.connecting||!room.roster;
   controls.append(create,code,join);
   if(room.host&&room.connecting){
-   const invite=new URL(location.href);
-   invite.hash='duel='+room.code;
-   const link=duelElement('input');
-   link.value=invite.href;link.readOnly=true;link.dir='ltr';
-   link.setAttribute('aria-label',tr('Invitation link','رابط الدعوة'));
-   const copyInvite=(field)=>async()=>{
-    try{await navigator.clipboard.writeText(field.value);status.textContent=tr('Copied.','تم النسخ.')}
-    catch(_){field.focus();field.select()}
-   };
-   controls.append(duelButton(tr('Copy code','نسخ الرمز'),copyInvite(code)),link,
-    duelButton(tr('Copy invitation','نسخ رابط الدعوة'),copyInvite(link)));
+   code.readOnly=true;
+   controls.append(duelButton(tr('Copy code','نسخ الرمز'),async()=>{
+    try{await navigator.clipboard.writeText(room.code);status.textContent=tr('Code copied.','تم نسخ الرمز.')}
+    catch(_){code.focus();code.select()}
+   }));
   }
   dialog.append(controls);
   return;
@@ -327,11 +321,11 @@ async function playDuelRound(room,result){
  }else beginDuelRound(room);
 }
 
-function openFriendDuel(code=''){
+function openFriendDuel(){
  if(duelRoom||state.mode!=='title')return;
  const roster=duelRoster(),dialog=duelElement('dialog','','duel-dialog');
- const status=code?tr('You were invited. Select Join to enter the room.','لقد تلقيت دعوة. اختر انضمام لدخول الغرفة.'):tr('Create a room or enter your friend’s code.','أنشئ غرفة أو أدخل رمز غرفة صديقك.');
- duelRoom={dialog,roster,code,status};
+ const status=tr('Create a room or enter your friend’s code.','أنشئ غرفة أو أدخل رمز غرفة صديقك.');
+ duelRoom={dialog,roster,status};
  dialog.setAttribute('aria-label',tr('Challenge a friend','تحدي صديق'));
  dialog.onkeydown=event=>event.stopPropagation();
  dialog.oncancel=event=>{
@@ -343,15 +337,6 @@ function openFriendDuel(code=''){
  void peerClient().catch(()=>{});
 }
 $('challenge-friend').addEventListener('click',()=>openFriendDuel());
-function openDuelInvitation(){
- const code=/^#duel=([a-f0-9]{12})$/i.exec(location.hash)?.[1];
- if(!code)return;
- const invitation=new URL(location.href);
- invitation.hash='';
- try{history.replaceState(null,'',invitation.href)}catch(_){}
- openFriendDuel(code.toLowerCase());
-}
-
 function enterDuelBattle(room){
  room.previousState??={scene:state.scene,party:state.party,battleMenu:state.battleMenu,selected:state.selected,target:state.target};
  room.dialog.close();

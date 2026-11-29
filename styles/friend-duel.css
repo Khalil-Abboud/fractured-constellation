@@ -16,5 +16,4 @@
 .duel-result blockquote{margin:.65rem 0;color:#f3d99f;font-style:italic}
 #game #title-screen{overflow:auto;align-items:safe center}
 .duel-dialog input{min-width:0;max-width:100%;font:inherit;padding:6px;border:1px solid #927a58;border-radius:5px;background:#17233d;color:#fff0cf}
-.duel-dialog input[readonly]{flex:1;min-width:12rem}
 #game.duel-battle :is(#dev-button,#stats-button){display:none}

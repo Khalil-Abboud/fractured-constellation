@@ -248,6 +248,11 @@ drawBattle=function(){
   const hasBattleArt=b.duel||e.name==='Michou'||e.name==='Venom';
   if(hasBattleArt){
    const pose=state.time<(e.attackPoseUntil||0)?'action':e.attackPoseReady?'ready':'idle';
+   if(b.duel&&e.hp>0){
+    const radius=heroBattleHeights[e.name].idle*.25;
+    ctx.fillStyle='#11152345';
+    ctx.beginPath();ctx.ellipse(0,10,radius,3,0,0,Math.PI*2);ctx.fill();
+   }
    drawBattleHero(e.name,0,0,pose,e.hp<=0,true);
    if(e.hp>0&&b.enemyWard)drawOrbitWard(e.name,0,0,state.time);
   }else if(!paintBattleEnemy(e,i)){
