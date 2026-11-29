@@ -21,7 +21,7 @@ function writeCampaign(record){
 }
 function saveCampaignProgress(){
  const inBattle=state.mode==='battle'&&state.battle&&!state.battle.busy&&!state.battle.auto&&!state.battle.enemyActing;
- if((state.mode!=='map'&&!inBattle)||state.devTesting||!state.player||state.finalePlaying)return;
+ if((state.mode!=='map'&&!inBattle)||!state.player||state.finalePlaying)return;
  const playerIndex=state.entities.indexOf(state.player);
  if(playerIndex<0)return;
  const data=Object.fromEntries(campaignFields.map(key=>[key,state[key]]));
@@ -35,14 +35,27 @@ function saveCampaignProgress(){
 let campaignOpening=false;
 function requestNewCampaign(){
  if(state.mode!=='title'||campaignOpening)return;
- if((readCampaign()||readStoredCheckpoint())&&!confirm(tr(
-  'Starting a new game will permanently erase your saved progress. Continue?',
-  'بدء لعبة جديدة سيمحو تقدمك المحفوظ نهائيًا. هل تريد المتابعة؟'
- )))return;
+ if(!readCampaign()&&!readStoredCheckpoint()){
+  beginNewCampaign();
+  return;
+ }
+ const warning=$('new-game-warning');
+ if(warning.open)return;
+ $('new-game-warning-title').textContent=tr('Start a new game?','هل تريد بدء لعبة جديدة؟');
+ $('new-game-warning-text').textContent=tr('Starting a new game will permanently erase your saved progress.','بدء لعبة جديدة سيمحو تقدمك المحفوظ نهائيًا.');
+ $('new-game-cancel').textContent=tr('Cancel','إلغاء');
+ $('new-game-confirm').textContent=tr('Start a new game','ابدأ لعبة جديدة');
+ warning.showModal();
+}
+function beginNewCampaign(){
  state.playerName='';
  campaignOpening=true;
  void startGame().finally(()=>{campaignOpening=false});
 }
+const newGameWarning=$('new-game-warning');
+newGameWarning.addEventListener('keydown',event=>event.stopPropagation());
+$('new-game-cancel').onclick=()=>newGameWarning.close();
+$('new-game-confirm').onclick=()=>{newGameWarning.close();beginNewCampaign()};
 const campaignStartPrevious=startGame;
 startGame=function(){
  checkpoint=null;
@@ -108,7 +121,7 @@ updateContinueButton=function(){
 const campaignCheckpointPrevious=saveCheckpoint;
 saveCheckpoint=function(id){
  campaignCheckpointPrevious(id);
- if(!state.devTesting&&['part_one_complete','harbor_ready'].includes(id)){
+ if(['part_one_complete','harbor_ready'].includes(id)){
   try{localStorage.removeItem(CAMPAIGN_SAVE)}catch(_){}
  }
  saveCampaignProgress();
