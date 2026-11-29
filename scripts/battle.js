@@ -6,7 +6,7 @@ const SKILLS={
  umbralSeal:{hero:'Shadow',level:4,cost:6,kind:'seal',en:'Umbral Seal',ar:'ختم الظل',desc:['Binds one enemy’s special skills for 2 enemy phases; bosses resist after 1. Basic attacks remain possible.','يقيد مهارات عدو واحد الخاصة لمرحلتين للعدو؛ يقاوم الزعماء بعد مرحلة واحدة. يبقى الهجوم العادي ممكنًا.']},
  shadeSiphon:{hero:'Shadow',level:6,cost:8,kind:'physical',power:1.15,drain:.35,en:'Siphoning Shade',ar:'ظل مستنزف',desc:['Physical attack ×1.15; Shadow heals for 35% of the health actually removed.','الهجوم الجسدي ×1.15؛ يستعيد شادو صحة تعادل 35% من الصحة التي سلبها فعلًا.']},
  eclipseBlade:{hero:'Shadow',level:10,cost:16,kind:'physical',power:1.80,pierce:.25,en:'Eclipse Blade',ar:'نصل الكسوف',desc:['A concentrated shadow blade. Physical attack ×1.80, ignoring 25% of target defense.','نصل ظل مكثف. الهجوم الجسدي ×1.80 ويتجاهل 25% من دفاع الهدف.']},
- analysis:{hero:'Astro',level:1,cost:6,kind:'analyze',en:'Enemy Analysis',ar:'تحليل العدو',desc:['Spends 6 mana to reveal enemy health. Success chance: 90% against ordinary enemies, 75% against boss minions, 45% against bosses. Deals no damage.','يصرف 6 مانا لكشف صحة العدو. فرصة النجاح 90٪ ضد الأعداء العاديين، و75٪ ضد أتباع الزعماء، و45٪ ضد الزعماء. لا يسبب ضررًا.']},
+ analysis:{hero:'Astro',level:1,cost:6,kind:'analyze',en:'Enemy Analysis',ar:'تحليل العدو',desc:['Spends 6 mana to reveal enemy health. Success chance: 90% against ordinary enemies, 75% against boss minions, 40% against bosses. Deals no damage.','يصرف 6 مانا لكشف صحة العدو. فرصة النجاح 90٪ ضد الأعداء العاديين، و75٪ ضد أتباع الزعماء، و40٪ ضد الزعماء. لا يسبب ضررًا.']},
  starbolt:{hero:'Astro',level:1,cost:5,kind:'magic',power:1.10,en:'Star Bolt',ar:'سهم نجمي',desc:['A focused star projectile. Magic ×1.10 against one enemy.','مقذوف نجمي مركز. السحر ×1.10 ضد عدو واحد.']},
  shield:{hero:'Astro',level:3,cost:6,kind:'shield',en:'Orbit Shield',ar:'درع مداري',desc:['Reduces incoming party damage by 25% for the current and next complete rounds, regardless of hit count.','يخفف ضرر الفريق الوارد 25% للجولة الحالية والجولة التالية كاملتين، مهما كان عدد الضربات.']},
  flare:{hero:'Astro',level:5,cost:12,kind:'magic',power:1.10*1.25,all:true,en:'Astral Flare',ar:'وهج نجمي',desc:['Hits every enemy at 1.25× Star Bolt power.','يصيب جميع الأعداء بقوة تعادل 1.25 ضعف السهم النجمي.']},
@@ -28,7 +28,7 @@ battleCommandList=function(){const list=skillPrevious.battleCommandList();if(sta
 function skillDescription(s){return tr(...s.desc)}
 function skillBoss(e,b=state.battle){return b.kind==='boss'&&b.enemies[0]===e}
 function analysisChance(b,enemy){
- if(!b.kind||skillBoss(enemy,b))return .45;
+ if(!b.kind||skillBoss(enemy,b))return .40;
  return b.kind==='boss'?.75:.90;
 }
 function expireEnemyEffects(b){b.enemies.forEach(e=>{if(e.sabotaged&&b.round>e.sabotaged.expiresRound){e.defense=e.sabotaged.original;e.sabotaged=null}})}
@@ -78,7 +78,7 @@ chooseCommand=function(action){
   if(action==='analysis'){
    prepareEnemyKnowledge(b);if(b.healthKnowledge[0]){setBattleMessage(tr('Atrox’s health is already known.','صحة أتروكس معروفة بالفعل.'));return}if(b.ap<s.cost){setBattleMessage(tr('Not enough mana.','لا توجد مانا كافية.'));return}
    b.ap-=s.cost;b.busy=true;state.battleMenu='main';state.selected=0;skillSound(s,action);const success=Math.random()<analysisChance(b);
-   if(success)revealEnemyHealth({name:'Atrox'},0,b);skillFx(action,[0]);b.skillFx.failed=!success;setBattleMessage(success?tr('Astro’s calculations succeed · Atrox HP: '+Math.max(0,b.enemyHP)+' / 800.','نجحت حسابات أسترو · صحة أتروكس: '+Math.max(0,b.enemyHP)+' / 800.'):tr('Astro’s calculations fail. Atrox’s health remains unknown.','فشلت حسابات أسترو. تبقى صحة أتروكس مجهولة.'));renderCommands();updateStats();scheduleAtroxTurn();return
+   if(success)revealEnemyHealth({name:'Atrox'},0,b);skillFx(action,[0]);b.skillFx.failed=!success;setBattleMessage(success?tr('Astro’s calculations succeed · Atrox HP: '+Math.max(0,b.enemyHP)+' / '+PROLOGUE_ATROX_HP+'.','نجحت حسابات أسترو · صحة أتروكس: '+Math.max(0,b.enemyHP)+' / '+PROLOGUE_ATROX_HP+'.'):tr('Astro’s calculations fail. Atrox’s health remains unknown.','فشلت حسابات أسترو. تبقى صحة أتروكس مجهولة.'));renderCommands();updateStats();scheduleAtroxTurn();return
   }
   if(['starbolt','shield','flare'].includes(action)){skillPrevious.chooseCommand(action);if(b.busy)skillFx(action,action==='shield'?[]:[0],action==='shield'?[0]:[])}return
  }
@@ -405,8 +405,8 @@ const BOSS_TUNING={
  'Venom':{hp:1200,attack:72,defense:32,speed:28,xp:210,goldMin:25,goldMax:35},
  'Ironback':{hp:1650,attack:85,defense:38,speed:22,xp:280,goldMin:50,goldMax:65},
  'Glasswing':{hp:2500,attack:109,defense:46,speed:30,xp:370,goldMin:75,goldMax:90},
- 'Michou':{hp:2000,attack:128,defense:51,speed:32,xp:465,goldMin:88,goldMax:105},
- 'The Beast':{hp:4000,attack:145,defense:56,speed:34,xp:600,goldMin:120,goldMax:145}
+ 'Michou':{hp:1700,attack:128,defense:51,speed:32,xp:465,goldMin:88,goldMax:105},
+ 'The Beast':{hp:5000,attack:145,defense:56,speed:34,xp:600,goldMin:120,goldMax:145}
 };
 const balancePrevious={startEncounter,startChapterBattle,startMarchBattle,makeEnemy,chooseCommand,drawBody,showStats};
 function tuneBossBattle(){const b=state.battle;if(b?.kind!=='boss')return;b.enemies.forEach(e=>{let tuning=BOSS_TUNING[e.name];if(/^Soldier \d$/.test(e.name))tuning={hp:100,attack:26,defense:11,speed:10,xp:24,goldMin:3,goldMax:5};if(e.name.startsWith('Dawn Soldier'))tuning={hp:180,attack:35,defense:17,speed:14,xp:36,goldMin:5,goldMax:7};if(tuning)Object.assign(e,tuning,{hp:tuning.hp,maxHP:tuning.hp})});renderCommands();updateStats()}

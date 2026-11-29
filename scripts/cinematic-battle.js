@@ -33,7 +33,7 @@ enemyTurn=function(){
 positionEnemyCards=function(){};
 const cinematicSoundPrevious=battleSfx;
 battleSfx=function(kind){if(kind==='hit'&&audio.ctx?.state==='running'){impactNoise(.13,.65,1700);tone(95,.19,'triangle',.58,audio.sfxGain);tone(420,.055,'square',.22,audio.sfxGain)}cinematicSoundPrevious(kind)};
-function cinematicEnemies(b){return b.kind?b.enemies:[{name:'Atrox',ar:'أتروكس',hp:b.enemyHP,maxHP:800}]}
+function cinematicEnemies(b){return b.kind?b.enemies:[{name:'Atrox',ar:'أتروكس',hp:b.enemyHP,maxHP:PROLOGUE_ATROX_HP}]}
 function enemyPortrait(enemy) {
  const key=enemyArtKey(enemy.name);
  const frame=key?enemyFrame(key):heroBattleArt[enemy.name]?.idle;

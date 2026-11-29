@@ -67,7 +67,7 @@ renderTargets=function(){
  const b=state.battle;if(!b){$('enemy-targets')?.remove();return}
  let panel=$('enemy-targets');if(!panel){panel=document.createElement('div');panel.id='enemy-targets';ui.battle.appendChild(panel)}
  panel.className='floating-enemies';panel.replaceChildren();prepareEnemyKnowledge(b);
- const enemies=b.kind?b.enemies:[{name:'Atrox',ar:'أتروكس',hp:b.enemyHP,maxHP:800}];
+ const enemies=b.kind?b.enemies:[{name:'Atrox',ar:'أتروكس',hp:b.enemyHP,maxHP:PROLOGUE_ATROX_HP}];
  if(b.kind&&(!enemies[state.target]||enemies[state.target].hp<=0))state.target=enemies.findIndex(e=>e.hp>0);
  enemies.forEach((enemy,i)=>{
   if(enemy.hp<=0)return;
