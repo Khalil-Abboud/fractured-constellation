@@ -95,7 +95,12 @@ developmentJump=function(stage){testKnownEnemies.clear();battleStatsPrevious.dev
 // Skill help is available in battle and in the compact statistics list.
 const skillTooltipRenderPrevious=renderCommands;
 function skillTooltip(){let tip=$('skill-tooltip');if(!tip){tip=document.createElement('div');tip.id='skill-tooltip';tip.className='hidden';tip.setAttribute('role','tooltip');$('game').appendChild(tip)}return tip}
-function hideSkillTooltip(){skillTooltip().classList.add('hidden')}
+let inspectedCommand=null;
+function hideSkillTooltip(){
+ inspectedCommand?.classList.remove('skill-inspected');
+ inspectedCommand=null;
+ skillTooltip().classList.add('hidden');
+}
 function battleHelp(element){
  const s=SKILLS[element.dataset.skill],item=REMEDIES[element.dataset.item],b=state.battle;
  if(!s&&!item)return null;
@@ -116,7 +121,11 @@ function showSkillTooltip(element){
  tip.classList.remove('hidden');
  if(element.closest?.('#command-list')&&state.battle){
   $('command-window').appendChild(tip);
-  tip.classList.add('battle-skill-help');tip.style.left='0';tip.style.top='auto';tip.style.bottom='calc(100% + 8px)';
+  inspectedCommand?.classList.remove('skill-inspected');
+  inspectedCommand=element;
+  element.classList.add('skill-inspected');
+  tip.classList.add('battle-skill-help');
+  tip.style.left='';tip.style.top='';tip.style.bottom='';
   return;
  }
  tip.classList.remove('battle-skill-help');tip.style.bottom='auto';$('game').appendChild(tip);
@@ -125,10 +134,39 @@ function showSkillTooltip(element){
  tip.style.left=Math.max(8,Math.min((rect.left-game.left)/scaleX,width-box.width/scaleX-8))+'px';
  tip.style.top=Math.max(8,Math.min((rect.bottom-game.top)/scaleY+8,height-box.height/scaleY-8))+'px';
 }
-function bindSkillTooltips(root){
- root.querySelectorAll?.('[data-skill],[data-item]').forEach(element=>{if(!battleHelp(element))return;element.removeAttribute('title');element.setAttribute?.('aria-describedby','skill-tooltip');element.addEventListener('mouseenter',()=>showSkillTooltip(element));element.addEventListener('mouseleave',hideSkillTooltip);element.addEventListener('focus',()=>showSkillTooltip(element));element.addEventListener('blur',hideSkillTooltip)})
-}
-renderCommands=function(){hideSkillTooltip();skillTooltipRenderPrevious();Array.from(ui.commands.children).forEach(button=>{if(SKILLS[button.dataset.action])button.dataset.skill=button.dataset.action;if(REMEDIES[button.dataset.action])button.dataset.item=button.dataset.action});bindSkillTooltips(ui.commands)};
+renderCommands=function(){
+ hideSkillTooltip();
+ skillTooltipRenderPrevious();
+ for(const button of ui.commands.children){
+  const action=button.dataset.action;
+  if(SKILLS[action])button.dataset.skill=action;
+  if(REMEDIES[action])button.dataset.item=action;
+  if(!button.dataset.skill&&!button.dataset.item)continue;
+  button.removeAttribute('title');
+  button.setAttribute('aria-describedby','skill-tooltip');
+ }
+ if(state.battleMenu!=='main')ui.commands.querySelector('.selected')?.classList.remove('selected');
+};
+const inspectableCommand='[data-skill],[data-item]';
+ui.commands.addEventListener('pointermove',event=>{
+ const button=event.target.closest(inspectableCommand);
+ if(event.pointerType==='touch'||button===inspectedCommand)return;
+ if(button)showSkillTooltip(button);
+ else hideSkillTooltip();
+});
+ui.commands.addEventListener('pointerleave',hideSkillTooltip);
+ui.commands.addEventListener('focusin',event=>{
+ if(event.target.matches(inspectableCommand)&&event.target.matches(':focus-visible')){
+  showSkillTooltip(event.target);
+ }
+});
+ui.commands.addEventListener('focusout',hideSkillTooltip);
+document.addEventListener('keydown',event=>{
+ if(state.mode!=='battle'||state.battleMenu==='main'||!event.key.startsWith('Arrow'))return;
+ if(event.target.closest?.('input,textarea,select,dialog'))return;
+ const button=ui.commands.children[state.selected];
+ if(button?.matches(inspectableCommand))showSkillTooltip(button);
+});
 
 // Essential statistics, optional equipment/skills, and a shared medicine bag.
 function statsEscape(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
