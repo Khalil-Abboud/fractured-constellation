@@ -202,6 +202,25 @@ function renderDuel(){
   grid.append(column);
  }
  dialog.append(grid);
+ if(room.outcome!==undefined){
+  const result=duelElement('section','','duel-result');
+  const draw=room.outcome===null;
+  const victor=room.outcome===0?tr('Room host','مضيف الغرفة'):tr('Guest','الضيف');
+  result.append(duelElement('h3',draw?tr('Draw','تعادل'):tr('Winner: ','الفائز: ')+victor));
+  if(!draw)result.append(duelElement('blockquote',tr('“I set the tempo of this battle.”','«أنا من فرض إيقاع هذه المعركة.»')));
+  const actions=duelElement('div','','duel-controls');
+  const again=duelButton(tr('Play again','جولة أخرى'),()=>{
+   if(!room.connection?.open||room.votes[side])return;
+   room.votes[side]=true;
+   room.status=tr('Waiting for your friend to accept a rematch…','بانتظار موافقة صديقك على إعادة التحدي…');
+   renderDuel();
+   if(room.host)tryDuelRematch(room);
+   else room.connection.send({type:'rematch',match:room.match});
+  });
+  again.disabled=!!room.votes[side]||!room.connection?.open;
+  actions.append(again,duelButton(tr('Main menu','القائمة الرئيسية'),closeDuel));
+  result.append(actions);dialog.append(result);
+ }
  if(!room.locked&&!room.ended)dialog.append(duelButton(tr('Lock in orders','تأكيد أوامر الجولة'),()=>{
   const orders=teams[side].party.map((h,i)=>{
    const input=room.inputs[i];
@@ -209,7 +228,7 @@ function renderDuel(){
   });
   room.locked=true;room.status=tr('Waiting for your friend…','بانتظار صديقك…');renderDuel();
   if(room.host){room.orders[0]=orders;advanceDuel(room)}
-  else room.connection.send({type:'orders',round:room.round,orders});
+  else room.connection.send({type:'orders',match:room.match,round:room.round,orders});
  }));
 }
 
@@ -229,7 +248,7 @@ function duelError(room){
  const peer=room.peer;
  room.peer=null;room.connection=null;room.connecting=false;
  peer?.destroy();
- if(room.ended)return;
+ if(room.ended){room.status=tr('Your friend left the room.','غادر صديقك الغرفة.');renderDuel();return}
  room.ended=!!room.teams;
  room.status=tr('Room connection lost. Check the code or try again.','تعذّر اتصال الغرفة. تحقق من الرمز أو حاول مجددًا.');
  if(state.mode==='duel')stopMusic();
@@ -296,19 +315,32 @@ function attachDuel(room,conn){
    startDuel(room,teams,0);
   }else if(!room.host&&msg.type==='start'&&!room.teams&&Array.isArray(msg.teams)&&msg.teams.length===2){
    startDuel(room,msg.teams,1);
-  }else if(room.host&&msg.type==='orders'&&room.teams&&!room.ended&&Array.isArray(msg.orders)){
+  }else if(room.host&&msg.type==='rematch'&&room.teams&&msg.match===room.match){
+   room.votes[1]=true;
+   tryDuelRematch(room);
+  }else if(!room.host&&msg.type==='rematch-start'&&room.ended&&room.votes[1]&&msg.match===room.match+1){
+   startDuel(room,copy(room.initialTeams),1,msg.match);
+  }else if(room.host&&msg.type==='orders'&&room.teams&&!room.ended&&msg.match===room.match&&Array.isArray(msg.orders)){
    const expected=room.round+(room.playing?1:0);
    if(msg.round!==expected)return;
    if(room.playing)room.nextOrders??=msg.orders;
    else if(!room.orders[1]){room.orders[1]=msg.orders;advanceDuel(room)}
-  }else if(!room.host&&msg.type==='result'&&room.locked&&msg.round===room.round&&!room.playing&&Array.isArray(msg.events)){
+  }else if(!room.host&&msg.type==='result'&&room.locked&&msg.match===room.match&&msg.round===room.round&&!room.playing&&Array.isArray(msg.events)){
    void playDuelRound(room,msg);
   }
  });
 }
-function startDuel(room,teams,side){
+function tryDuelRematch(room){
+ if(!room.ended||room.outcome===undefined||!room.connection?.open||!room.votes.every(Boolean)||room.votes.length!==2)return;
+ const match=room.match+1;
+ room.connection.send({type:'rematch-start',match});
+ startDuel(room,copy(room.initialTeams),0,match);
+}
+function startDuel(room,teams,side,match=1){
  clearTimeout(room.timeout);
- Object.assign(room,{teams,side,round:1,orders:[],locked:false});
+ room.initialTeams??=copy(teams);
+ Object.assign(room,{teams,side,match,round:1,orders:[],locked:false,playing:false,ended:false,
+  outcome:undefined,event:null,nextOrders:undefined,votes:[false,false],revealed:new Set()});
  state.mode='duel';
  startMusic('battle');
  room.status=tr('Choose an order for each companion.','اختر أمرًا لكل رفيق.');
@@ -317,7 +349,7 @@ function startDuel(room,teams,side){
 function advanceDuel(room){
  if(!room.orders[0]||!room.orders[1]||room.playing||room.ended)return;
  const teams=copy(room.teams);
- const result={type:'result',round:room.round,teams,events:resolveDuelRound(teams,room.orders,room.round)};
+ const result={type:'result',match:room.match,round:room.round,teams,events:resolveDuelRound(teams,room.orders,room.round)};
  room.connection.send(result);
  void playDuelRound(room,result);
 }
@@ -350,8 +382,12 @@ async function playDuelRound(room,result){
  const alive=room.teams.map(team=>team.party.some(h=>h.hp>0));
  room.ended=!alive.every(Boolean);room.locked=room.ended;
  room.status=room.ended?(alive[room.side]?tr('Victory','انتصار'):alive[1-room.side]?tr('Defeat','هزيمة'):tr('Draw','تعادل')):tr('Round ','الجولة ')+room.round;
- if(room.ended)stopMusic();
+ if(room.ended){
+  room.outcome=alive[0]?0:alive[1]?1:null;
+  stopMusic();
+ }
  renderDuel();
+ if(room.host&&room.ended)tryDuelRematch(room);
 }
 $('challenge-friend').addEventListener('click',()=>{
  if(duelRoom||state.mode!=='title')return;

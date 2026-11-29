@@ -13,3 +13,14 @@
 .duel-heal{color:#9ef7ad}
 #title-screen #continue-game{position:static;transform:none;margin:4px}
 #title-screen #challenge-friend{margin:4px}
+
+#title-actions{width:min(22rem,100%);margin:.75rem auto;display:grid;gap:.45rem}
+#title-screen #title-actions button{display:block;width:100%;box-sizing:border-box;margin:0}
+#language-dialog{box-sizing:border-box;width:min(28rem,92vw);background:#101a30;color:#fff0cf;border:2px solid #d9b776;border-radius:10px;padding:1.4rem;text-align:center}
+#language-dialog::backdrop{background:#070c18df}
+#language-dialog h2{margin:0 0 1rem;font-size:clamp(1.05rem,3vw,1.35rem)}
+#language-dialog #language-select{display:flex;justify-content:center;gap:.6rem;flex-wrap:wrap}
+#language-cancel{margin-top:.75rem}
+.duel-result{margin-block-start:1rem;padding:1rem;border:1px solid #ab8954;border-radius:8px;background:#17213b}
+.duel-result blockquote{margin:.65rem 0;color:#f3d99f;font-style:italic}
+#game #title-screen{overflow:auto;align-items:safe center}

@@ -275,6 +275,7 @@ async function loadStartupAssets(){
  }
  startupGame.inert=false;
  startupScreen.hidden=true;
+ if(!chosenLanguage)openLanguageDialog(true);
 }
 document.addEventListener('keydown',event=>{
  if(!startupScreen.hidden&&event.target!==startupRetry)event.stopImmediatePropagation();

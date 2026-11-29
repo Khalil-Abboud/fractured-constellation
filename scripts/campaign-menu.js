@@ -93,7 +93,7 @@ function returnToCampaignMenu(){
 const campaignLanguagePrevious=applyLanguage;
 applyLanguage=function(){
  campaignLanguagePrevious();
- try{localStorage.setItem(CAMPAIGN_LANG,state.lang)}catch(_){}
+ $('change-language').textContent=tr('Change language','تغيير اللغة');
  updateContinueButton();
  $('challenge-friend').textContent=tr('Challenge a friend','تحدي صديق');
  $('restart').textContent=tr('Main menu','القائمة الرئيسية');
@@ -102,8 +102,7 @@ const campaignContinuePrevious=updateContinueButton;
 updateContinueButton=function(){
  campaignContinuePrevious();
  const resume=$('continue-game');
- resume.classList.toggle('hidden',state.mode!=='title');
- resume.disabled=!(readCampaign()||readStoredCheckpoint());
+ resume.classList.toggle('hidden',state.mode!=='title'||!(readCampaign()||readStoredCheckpoint()));
  resume.textContent=tr('Resume','استئناف');
 };
 const campaignCheckpointPrevious=saveCheckpoint;
@@ -123,6 +122,27 @@ renderCommands=function(){campaignCommandsPrevious();if(state.mode==='battle')sa
 addEventListener('pagehide',saveCampaignProgress);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveCampaignProgress()});
 setInterval(saveCampaignProgress,2000);
-try{if(localStorage.getItem(CAMPAIGN_LANG)==='ar')state.lang='ar'}catch(_){}
+let chosenLanguage;
+try{chosenLanguage=localStorage.getItem(CAMPAIGN_LANG)}catch(_){}
+if(['en','ar'].includes(chosenLanguage))state.lang=chosenLanguage;
+else chosenLanguage=null;
+const languageDialog=$('language-dialog');
+function openLanguageDialog(firstVisit=false){
+ if(languageDialog.open)return;
+ $('language-dialog-title').textContent=firstVisit?'Choose language · اختر اللغة':tr('Choose language','اختر اللغة');
+ $('language-cancel').classList.toggle('hidden',firstVisit);
+ $('language-cancel').textContent=tr('Back','رجوع');
+ languageDialog.showModal();
+}
+languageDialog.addEventListener('cancel',event=>{if(!chosenLanguage)event.preventDefault()});
+languageDialog.addEventListener('keydown',event=>event.stopPropagation());
+$('language-cancel').addEventListener('click',()=>languageDialog.close());
+$('change-language').addEventListener('click',()=>openLanguageDialog());
+languageDialog.querySelectorAll('[data-lang]').forEach(button=>button.addEventListener('click',()=>{
+ chosenLanguage=state.lang=button.dataset.lang;
+ try{localStorage.setItem(CAMPAIGN_LANG,chosenLanguage)}catch(_){}
+ applyLanguage();
+ languageDialog.close();
+}));
 applyLanguage();
 updateContinueButton();
