@@ -57,3 +57,14 @@
 
 #game #battle-ui.cinematic #command-list .command:is([data-skill],[data-item]):hover:not(.skill-inspected){background:linear-gradient(#303349,#151c2d)!important}
 #game #battle-ui.cinematic #command-list .command.skill-inspected{background:linear-gradient(#68438e,#35254f)!important;border-color:#e2bc73}
+
+#game #battle-ui.cinematic{container-type:size}
+
+/* Keep portraits inside their cards in short landscape viewports. */
+@container (max-height:430px){
+ #game #battle-ui.cinematic #status-window .party-card{min-height:0;grid-template-columns:min(35%,10cqh) minmax(0,1fr);align-items:center}
+ #game #battle-ui.cinematic #status-window .party-card .battle-portrait{border-width:2px}
+ #game #battle-ui.cinematic #status-window .card-heading{margin-bottom:1px}
+ #game #battle-ui.cinematic #status-window .meter{height:3px;margin:1px 0}
+ #game #battle-ui.cinematic #enemy-targets{max-height:72%;overflow:auto;scrollbar-width:thin}
+}

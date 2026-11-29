@@ -235,15 +235,16 @@ async function finishCheckpoint(){const token=state.session;find('TMRH').down=tr
 drawBattle=function(){
  if(!state.battle?.kind){old.drawBattle();return}
  const b=state.battle,positions=battleEnemyPositions(b);drawEncounterBackdrop(b);
- b.enemies.forEach((e,i)=>{
+ const enemiesInDepthOrder=b.enemies.map((e,i)=>({e,i,pos:positions[i]})).sort((a,c)=>a.pos[1]-c.pos[1]);
+ for(const {e,i,pos} of enemiesInDepthOrder){
   let opacity=1;
   if(e.hp<=0&&!b.duel){
    const f=b.skillFx;
-   if(!f?.targets.includes(i)||!SKILLS[f.id]?.power)return;
+   if(!f?.targets.includes(i)||!SKILLS[f.id]?.power)continue;
    opacity=1-fxUnit(((state.time-f.start)/f.duration-IMPACT_PHASE)/.19);
-   if(opacity<=0)return;
+   if(opacity<=0)continue;
   }
-  const pos=positions[i],hit=enemyDamageActive(b,i),shake=(b.enemyShake||hit)&&hit?Math.sin(state.time/15)*5:0;
+  const maxWidth=battleSpriteWidth(pos[0],true),hit=enemyDamageActive(b,i),shake=(b.enemyShake||hit)&&hit?Math.sin(state.time/15)*5:0;
   ctx.save();ctx.globalAlpha*=opacity;ctx.translate(pos[0]+shake,pos[1]);if(enemyDamageFlash(b,i))ctx.filter='brightness(4) saturate(0)';
   const hasBattleArt=b.duel||e.name==='Michou'||e.name==='Venom';
   if(hasBattleArt){
@@ -253,9 +254,9 @@ drawBattle=function(){
     ctx.fillStyle='#11152345';
     ctx.beginPath();ctx.ellipse(0,10,radius,3,0,0,Math.PI*2);ctx.fill();
    }
-   drawBattleHero(e.name,0,0,pose,e.hp<=0,true);
+   drawBattleHero(e.name,0,0,pose,e.hp<=0,true,maxWidth);
    if(e.hp>0&&b.enemyWard)drawOrbitWard(e.name,0,0,state.time);
-  }else if(!paintBattleEnemy(e,i)){
+  }else if(!paintBattleEnemy(e,i,maxWidth)){
    ctx.scale(1.5,1.5);
    if(e.name.includes('Wolf')||e.name.includes('Hound')){rect(-12,-9,24,13,e.color);rect(-17,-15,12,11,e.color);rect(-17,-21,4,9,'#687683');rect(-9,-21,4,8,'#687683');rect(-10,2,4,10,'#34414e');rect(7,2,4,10,'#34414e');rect(-18,-13,3,2,'#dc7b6b')}
    else if(e.name.includes('Wisp')){ctx.fillStyle=e.color;ctx.beginPath();ctx.arc(0,-8,12+Math.sin(state.time/200)*2,0,Math.PI*2);ctx.fill();rect(-6,-12,3,3,'#fff1c4');rect(3,-12,3,3,'#fff1c4')}
@@ -265,15 +266,16 @@ drawBattle=function(){
   ctx.restore();
   if(e.hp>0&&i===state.target&&(!b.duel||!b.busy)){const markerY=pos[1]-(b.duel?enemyArtHeight(e):hasBattleArt?54:enemyArtHeight(e)+6);ctx.fillStyle='#f9da6f';ctx.beginPath();ctx.moveTo(pos[0]-5,markerY);ctx.lineTo(pos[0]+5,markerY);ctx.lineTo(pos[0],markerY+7);ctx.fill()}
   if(b.magic&&(i===state.target||b.magicTargets?.includes(i))){ctx.strokeStyle='#ddd0ff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(pos[0],pos[1]-7,26,0,Math.PI*2);ctx.stroke()}
- });
- state.party.forEach((h,i)=>{
+ }
+ const partyInDepthOrder=state.party.map((h,i)=>({h,i,point:heroBattlePoint(i)})).sort((a,c)=>a.point[1]-c.point[1]);
+ for(const {h,i,point} of partyInDepthOrder){
   const hit=b.heroHits?.[i],age=state.time-(hit?.start??-10000),impact=age>=0&&age<480;
-  const [baseX,y]=heroBattlePoint(i),down=h.hp<=0;
+  const [baseX,y]=point,down=h.hp<=0;
   const x=baseX+(!down&&impact?Math.sin(age/16)*4:0);ctx.save();
   if(!down&&impact&&Math.floor(age/65)%2===0)ctx.filter='brightness(4) saturate(0)';
-  drawBattleHero(h.name,x,y,battleHeroPose(b,i,down),down);
+  drawBattleHero(h.name,x,y,battleHeroPose(b,i,down),down,false,battleSpriteWidth(baseX,false));
   if(!down&&b.teamShield)drawOrbitWard(h.name,x,y,state.time);else if(!down&&h.guarding){ctx.strokeStyle='#efcf83';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(x-7,y-8,14,20,0,2.5,3.9);ctx.stroke()}ctx.restore()
- })
+ }
 };
 
 async function talkToScout(){

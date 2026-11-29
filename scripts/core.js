@@ -13,10 +13,11 @@ function battleHeroPose(b,actor,down){
  if(actor===b.actionPoseActor&&state.time<(b.actionPoseUntil||0))return 'action';
  return actor===(b.actor??0)&&!b.busy&&state.mode==='battle'?'ready':'idle';
 }
-function drawBattleHero(name,x,y,pose,down,facingRight=false){
+const reduceBattleMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function drawBattleHero(name,x,y,pose,down,facingRight=false,maxWidth=Infinity){
  const fallen=down&&heroBattleArt[name]?.fallen;
  if(fallen&&imageReady(fallen)){
-  const width=heroBattleHeights[name].idle*(name==='Shadow'?1.00:1.11),height=width*fallen.naturalHeight/fallen.naturalWidth;
+  const width=Math.min(maxWidth,heroBattleHeights[name].idle*(name==='Shadow'?1.00:1.11)),height=width*fallen.naturalHeight/fallen.naturalWidth;
   ctx.save();ctx.translate(x,y+13);if(facingRight)ctx.scale(-1,1);
   ctx.fillStyle='#1513243d';ctx.beginPath();ctx.ellipse(0,-2,width*.43,2.8,0,0,Math.PI*2);ctx.fill();
   ctx.drawImage(fallen,-width/2,-height,width,height);ctx.restore();return;
@@ -27,8 +28,12 @@ function drawBattleHero(name,x,y,pose,down,facingRight=false){
  if(image?.complete&&image.naturalWidth){
   ctx.imageSmoothingEnabled=true;
   ctx.imageSmoothingQuality='high';
-  const height=heroBattleHeights[name][pose],width=height*image.naturalWidth/image.naturalHeight;
+  const ratio=image.naturalWidth/image.naturalHeight;
   const actionOffset=name==='Astro'&&pose==='action'?-4:0;
+  const width=Math.min(maxWidth-2*Math.abs(actionOffset),heroBattleHeights[name][pose]*ratio);
+  const phase=name.charCodeAt(0)*.19+(facingRight?1.7:0);
+  const breath=!down&&pose!=='action'&&!reduceBattleMotion.matches?Math.sin(state.time/420+phase)*.022:0;
+  const height=width/ratio*(1+breath);
   const artFacesRight=name==='Michou'||name==='Venom'||name==='Atrox';
   if(artFacesRight!==facingRight)ctx.scale(-1,1);
   ctx.drawImage(image,actionOffset-width/2,-height+(name==='Shadow'?16:12),width,height);

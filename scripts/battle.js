@@ -144,7 +144,36 @@ navigateBattle=function(key){if(state.battle?.keyboardTarget){const living=state
 showStats=function(){skillPrevious.showStats()};
 // Pixel effects drawn on the battlefield; no downloaded assets or audio required.
 function enemyBattlePoint(b,i){return battleEnemyPositions(b)[i]||[146,156]}
-function heroBattlePoint(i){return [[300,139],[367,139],[300,206],[367,206]][i]||[367,206]}
+const partyFormations=[
+ [],
+ [[350,168]],
+ [[323,168],[366,148]],
+ [[322,150],[366,133],[336,215]],
+ [[322,150],[366,133],[323,217],[366,198]]
+];
+// Convert responsive HUD clearance to the same coordinates as the battlefield.
+let battleFloor=226;
+const commandBoundsObserver=new ResizeObserver(()=>{
+ const area=ui.battle.getBoundingClientRect(),commands=$('command-window').getBoundingClientRect();
+ if(area.height>0&&commands.height>0)battleFloor=(commands.top-area.top)*288/area.height-19;
+});
+commandBoundsObserver.observe(ui.battle);
+commandBoundsObserver.observe($('command-window'));
+
+function battleRankShift(b){
+ const party=partyFormations[Math.min(4,state.party.length)];
+ const foes=enemyFormations[Math.min(4,b?.enemies?.length||0)];
+ const lastRow=Math.max(0,...party.map(([,y])=>y),...foes.map(([,y])=>y));
+ return Math.max(0,lastRow-battleFloor);
+}
+function heroBattlePoint(i){
+ const [x,y]=partyFormations[Math.min(4,state.party.length)][i]||[350,168];
+ return [x,y-battleRankShift(state.battle)];
+}
+function battleSpriteWidth(x,enemy){
+ // Keep sprite edges and hit shake clear of the fixed side panels.
+ return 2*(enemy?x-124:402-x);
+}
 function fxStar(x,y,r,color,rotation=0){ctx.save();ctx.translate(x,y);ctx.rotate(rotation);ctx.fillStyle=color;ctx.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,rr=i%2?r*.28:r;if(i===0)ctx.moveTo(Math.cos(a)*rr,Math.sin(a)*rr);else ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr)}ctx.closePath();ctx.fill();ctx.restore()}
 function drawGalaxyWrath(b,f,t,origin,fade){
  // A small, deterministic spiral and starfall: no images, downloads or random combat rolls.
@@ -420,13 +449,14 @@ showStats=function(){balancePrevious.showStats()};
 // Coordinates share the same 512 x 288 space as hit numbers and spell effects.
 const enemyFormations = [
  [],
- [[146,156]],
- [[159,118],[104,201]],
- [[161,104],[134,163],[83,218]],
- [[161,99],[176,154],[114,186],[66,225]]
+ [[159,156]],
+ [[190,158],[153,141]],
+ [[198,149],[154,125],[176,211]],
+ [[202,149],[154,126],[201,215],[154,190]]
 ];
 function battleEnemyPositions(b) {
- return enemyFormations[Math.min(4,b.enemies.length)];
+ const shift=battleRankShift(b);
+ return enemyFormations[Math.min(4,b.enemies.length)].map(([x,y])=>[x,y-shift]);
 }
 drawBody=function(x,y,e){
  const special=['Ash Scorpion','Shard Sentinel','Dusk Harpy','Ironhide Ogre','Gloom Bat','Stone Beetle','Ridge Viper','Ridge Boar','Bog Lizard'];if(!special.includes(e.name)){balancePrevious.drawBody(x,y,e);return}ctx.save();ctx.translate(x,y);

@@ -70,7 +70,7 @@ function enemyArtHeight(enemy) {
  if (['Ironback','Glasswing','The Beast'].includes(enemy.name)) return 69;
  return /Wisp|Crawler|Bat|Viper|Beetle|Echo/.test(enemy.name) ? 40 : 49;
 }
-function paintBattleEnemy(enemy, index) {
+function paintBattleEnemy(enemy, index, maxWidth=Infinity) {
  const key = enemyArtKey(enemy.name);
  if (!key) return false;
  const now = state.time, remaining = (enemy.attackPoseUntil || 0)-now;
@@ -83,7 +83,7 @@ function paintBattleEnemy(enemy, index) {
  if (!imageReady(frame)) frame = enemyFrame(key);
  if (!imageReady(frame)) return false;
  const boss = enemyArtHeight(enemy)>60;
- const scale = Math.min((boss?97:67)/frame.width, enemyArtHeight(enemy)/frame.height);
+ const scale = Math.min(Math.min(maxWidth,boss?97:67)/frame.width,enemyArtHeight(enemy)/frame.height);
  const w = frame.width*scale, h = frame.height*scale;
  ctx.save();
  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
