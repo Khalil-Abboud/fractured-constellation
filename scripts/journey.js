@@ -176,15 +176,12 @@ chooseCommand=function(action){
  if(!b.kind){raidCommand(action);return}
  const s=heroStats(h),e=b.enemies[state.target],cost={starbolt:5,flare:12,shield:6}[action]||0;
  if(h.ap<cost){setBattleMessage(tr('Not enough AP.','لا توجد طاقة كافية.'));return}
- if(action==='herb'&&!state.herbs){setBattleMessage(tr('No healing herbs left.','لم تبقَ أعشاب شفاء.'));return}
+ if(action==='herb'){useRemedyInBattle(action);return}
  if(action==='run'&&b.kind==='boss'){setBattleMessage(tr('The enemy blocks your escape.','يسد العدو طريق الهرب.'));battleSfx('menu');return}
  b.busy=true;state.battleMenu='main';h.ap-=cost;let msg='';const name=tr(h.name,HERO_AR[h.name]||h.name);
  if(action==='run'){
   if(Math.random()<.75){setBattleMessage(tr('The party slips away into the mist.','يفلت الفريق إلى الضباب.'));battleDelay(()=>{state.battle=null;returnToJourney();startMusic('village')},650);renderCommands();return}
   msg=tr('The creatures cut off the escape!','تقطع المخلوقات طريق الهرب!');
- }else if(action==='herb'){
-  state.herbs--;const target=state.party.find(p=>p.hp<=0)||state.party.slice().sort((a,c)=>a.hp/heroStats(a).hp-c.hp/heroStats(c).hp)[0],before=target.hp;target.hp=Math.min(heroStats(target).hp,target.hp+HERB_HEAL);showBattleHealing(state.party.indexOf(target),target.hp-before);battleSfx('shield');
-  msg=tr(name+' uses a healing herb on '+target.name+'. +'+(target.hp-before)+' HP.',name+' يستخدم عشب شفاء على '+(HERO_AR[target.name]||target.name)+'. +'+(target.hp-before)+' صحة.');
  }else if(action==='special'){
   h.hp=Math.min(s.hp,h.hp+16+h.level*4);h.guarding=true;battleSfx('shield');msg=tr(name+' gathers resolve and guards this round.',name+' يستجمع عزيمته ويحتمي هذا الدور.');
  }else if(action==='shield'){
@@ -202,6 +199,7 @@ function raidCommand(action){
  const b=state.battle,h=state.party[0],cost={starbolt:5,flare:12,shield:6}[action]||0;
  if(b.ap<cost){setBattleMessage(tr('Not enough AP.','لا توجد طاقة كافية.'));return}
  if(action==='herb'&&!state.herbs){setBattleMessage(tr('No healing herbs left.','لم تبقَ أعشاب شفاء.'));return}
+ if(action==='herb'&&(b.hp<=0||b.hp>=heroStats(h).hp)){setBattleMessage(tr('No living ally needs that remedy.','لا يحتاج أي رفيق حي إلى هذا الغرض.'));return}
  b.busy=true;state.battleMenu='main';b.ap-=cost;let msg='';
  if(['attack','auto','starbolt','flare'].includes(action)){const hit=rollDamage(offensivePower(h,action),22);b.enemyHP-=hit.amount;b.heroLunge=-75;b.enemyShake=true;b.magic=['starbolt','flare'].includes(action);battleSfx(b.magic?'magic':'attack');const hits=[{index:0,amount:hit.amount,critical:hit.critical}];if(b.magic)scheduleSkillImpact(hits,SKILLS[action].duration||860,action);else{triggerEnemyDamageFeedback(hits,{actor:0});if(hit.critical)criticalImpact();flash('#bfa7ff')}msg=(hit.critical?tr('CRITICAL! ','ضربة حرجة! '):'')+tr('Astro strikes Atrox for '+hit.amount+' damage. Atrox does not step back.','يصيب أسترو أتروكس ويسبب '+hit.amount+' ضررًا. لا يتراجع أتروكس.');battleDelay(()=>{b.heroLunge=0;b.enemyShake=false;b.magic=false},390)}
  else if(action==='shield'){b.teamShield={expiresRound:(b.round||1)+1};battleSfx('shield');msg=tr('Orbit Shield forms around Astro.','يتشكل الدرع المداري حول أسترو.')}

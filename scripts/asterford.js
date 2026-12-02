@@ -24,18 +24,66 @@ const REMEDIES={
  blue:{en:'Blue Herb',ar:'عشب أزرق',price:12,heal:30,resource:'ap',field:'blueHerbs'},
  vital:{en:'Vital Herb',ar:'عشب الحيوية',price:23,heal:120,resource:'hp'},
  azure:{en:'Azure Herb',ar:'عشب اللازورد',price:32,heal:70,resource:'ap'},
- dawnleaf:{en:'Dawnleaf',ar:'ورقة الفجر',price:48,heal:50,resource:'hp',all:true}
+ dawnleaf:{en:'Dawnleaf',ar:'ورقة الفجر',price:48,heal:50,resource:'hp',all:true},
+ emberFeather:{en:'Ember Feather',ar:'ريشة الجمرة',price:30,heal:40,resource:'hp',revive:true}
 };
-function ensureInventory(){if(!state.inventory)state.inventory={};for(const id of ['vital','azure','dawnleaf'])if(!Number.isInteger(state.inventory[id])||state.inventory[id]<0)state.inventory[id]=0}
+function ensureInventory(){if(!state.inventory)state.inventory={};for(const [id,item] of Object.entries(REMEDIES))if(!item.field)if(!Number.isInteger(state.inventory[id])||state.inventory[id]<0)state.inventory[id]=0}
 function remedyCount(id){const item=REMEDIES[id];ensureInventory();return item.field?(state[item.field]||0):(state.inventory[id]||0)}
 function setRemedyCount(id,count){const item=REMEDIES[id];ensureInventory();if(item.field)state[item.field]=count;else state.inventory[id]=count}
 function easternMarket(){return ['bellInn','bellShop','bellForge','holding'].includes(state.scene)}
 function innPrice(){return state.scene==='bellInn'?20:10}
-function remedyDetail(item){return item.all?tr('Restores '+item.heal+' HP to every companion, including fallen allies.','يستعيد كل رفيق '+item.heal+' صحة، بما فيهم الرفاق الساقطون.'):item.resource==='hp'?tr('Restores '+item.heal+' HP to one companion; can revive.','يستعيد رفيق واحد '+item.heal+' صحة؛ يمكنه إحياء رفيق ساقط.'):tr('Restores '+item.heal+' mana to one living companion.','يستعيد رفيق حي واحد '+item.heal+' مانا.')}
+function remedyDetail(item){
+ if(item.revive)return tr('Revives one fallen ally with up to '+item.heal+' HP.','تُحيي رفيقًا ساقطًا وتعيد إليه حتى '+item.heal+' نقطة صحة.');
+ if(item.all)return tr('Restores '+item.heal+' HP to all living allies.','تستعيد '+item.heal+' نقطة صحة لكل رفيق حي.');
+ return item.resource==='hp'
+  ?tr('Restores '+item.heal+' HP to one living ally.','تستعيد '+item.heal+' نقطة صحة لرفيق حي.')
+  :tr('Restores '+item.heal+' mana to one living ally.','تستعيد '+item.heal+' نقطة مانا لرفيق حي.');
+}
+function canReceiveRemedy(item,hero){
+ if(item.revive)return hero.hp<=0;
+ return hero.hp>0&&hero[item.resource]<heroStats(hero)[item.resource];
+}
+function battleRemedyTargets(item){
+ const eligible=state.party.filter(hero=>canReceiveRemedy(item,hero));
+ if(item.all)return eligible;
+ if(!item.revive){
+  const key=item.resource;
+  eligible.sort((a,b)=>a[key]/heroStats(a)[key]-b[key]/heroStats(b)[key]);
+ }
+ return eligible.slice(0,1);
+}
+function applyRemedy(item,hero){
+ const key=item.resource,before=Math.max(0,hero[key]);
+ hero[key]=Math.min(heroStats(hero)[key],before+item.heal);
+ return hero[key]-before;
+}
 function stockedGearIds(){const eastern=new Set(['steelSword','starStaff','steelDagger','ironArmor','ironHelmet','guardBoots','guardGloves']);return Object.keys(GEAR).filter(id=>GEAR[id].price>0&&(easternMarket()?(GEAR[id].region==='east'||eastern.has(id)):!GEAR[id].region))}
-function marketRows(){const m=state.market,h=state.party[m.hero];ensureEquipment();if(m.kind==='inn')return[{id:'sleep',en:'Rest · whole party',ar:'استراحة · الفريق كله',price:innPrice(),detail:tr('Restore all HP and mana.','استعادة كامل الصحة والمانا.')}];if(m.kind==='supplies')return(easternMarket()?Object.keys(REMEDIES):['herb','blue']).map(id=>({id,...REMEDIES[id],detail:remedyDetail(REMEDIES[id])}));const stock=new Set([...stockedGearIds(),...h.gearBag]);return [...stock].filter(id=>GEAR[id]&&GEAR[id].price>0&&(!GEAR[id].type||GEAR[id].type===weaponTypes[h.name])).map(id=>{const g=GEAR[id],before=heroStats(h),after=heroStats({...h,equipment:{...h.equipment,[g.slot]:id}}),changes=Object.keys(before).filter(k=>before[k]!==after[k]).map(k=>statLabel(k)+' \u2066'+before[k]+' → '+after[k]+'\u2069').join(' · ');return{id,...g,owned:h.gearBag.includes(id),detail:changes||gearBonusText(g)}})}
+function marketRows(){const m=state.market,h=state.party[m.hero];ensureEquipment();if(m.kind==='inn')return[{id:'sleep',en:'Rest · whole party',ar:'استراحة · الفريق كله',price:innPrice(),detail:tr('Restore all HP and mana.','استعادة كامل الصحة والمانا.')}];if(m.kind==='supplies')return(easternMarket()?Object.keys(REMEDIES):['herb','blue','emberFeather']).map(id=>({id,...REMEDIES[id],detail:remedyDetail(REMEDIES[id])}));const stock=new Set([...stockedGearIds(),...h.gearBag]);return [...stock].filter(id=>GEAR[id]&&GEAR[id].price>0&&(!GEAR[id].type||GEAR[id].type===weaponTypes[h.name])).map(id=>{const g=GEAR[id],before=heroStats(h),after=heroStats({...h,equipment:{...h.equipment,[g.slot]:id}}),changes=Object.keys(before).filter(k=>before[k]!==after[k]).map(k=>statLabel(k)+' \u2066'+before[k]+' → '+after[k]+'\u2069').join(' · ');return{id,...g,owned:h.gearBag.includes(id),detail:changes||gearBonusText(g)}})}
 function statLabel(key){return tr({hp:'HP',ap:'Mana',attack:'Attack',defense:'Defense',magic:'Magic',speed:'Speed'}[key],{hp:'الصحة',ap:'المانا',attack:'الهجوم',defense:'الدفاع',magic:'السحر',speed:'السرعة'}[key])}
-function useRemedyInBattle(id){const b=state.battle,item=REMEDIES[id];if(!item||!b?.kind||b.busy||state.mode!=='battle')return;const count=remedyCount(id);if(!count){setBattleMessage(tr('No '+item.en+' left.','لم يبقَ '+item.ar+'.'));return}const resource=item.resource,eligible=resource==='ap'?state.party.filter(h=>h.hp>0):state.party,targets=item.all?eligible:[eligible.slice().sort((a,c)=>a[resource]/heroStats(a)[resource]-c[resource]/heroStats(c)[resource])[0]];if(!targets[0])return;if(targets.every(h=>h[resource]>=heroStats(h)[resource])){setBattleMessage(tr('Recovery is not needed. Choose another item.','لا حاجة إلى التعافي. اختر غرضًا آخر.'));return}setRemedyCount(id,count-1);b.busy=true;state.battleMenu='main';const results=targets.map(h=>{const before=h[resource];h[resource]=Math.min(heroStats(h)[resource],before+item.heal);if(resource==='hp')showBattleHealing(state.party.indexOf(h),h.hp-before);return tr(h.name,HERO_AR[h.name])+': +'+(h[resource]-before)+' '+statLabel(resource)});battleSfx('shield');setBattleMessage(tr(item.en,item.ar)+' · '+results.join(' · '));renderCommands();updateStats();battleDelay(afterHeroAction,800)}
+function useRemedyInBattle(id){
+ const b=state.battle,item=REMEDIES[id];
+ if(!item||!b?.kind||b.duel||b.busy||state.mode!=='battle')return;
+ const count=remedyCount(id);
+ if(!count){
+  setBattleMessage(tr('No '+item.en+' left.','لم يبقَ '+item.ar+'.'));
+  return;
+ }
+ const targets=battleRemedyTargets(item);
+ if(!targets.length){
+  setBattleMessage(item.revive?tr('No ally is fallen.','لا يوجد رفيق ساقط.'):
+   tr('No living ally needs that remedy.','لا يحتاج أي رفيق حي إلى هذا الغرض.'));
+  return;
+ }
+ setRemedyCount(id,count-1);
+ b.busy=true;state.battleMenu='main';
+ const results=targets.map(hero=>{
+  const amount=applyRemedy(item,hero);
+  if(item.resource==='hp')showBattleHealing(state.party.indexOf(hero),amount);
+  return speakerLabel(hero.name)+': +'+amount+' '+statLabel(item.resource);
+ });
+ battleSfx('shield');setBattleMessage(tr(item.en,item.ar)+' · '+results.join(' · '));
+ renderCommands();updateStats();battleDelay(afterHeroAction,800);
+}
 colors.Venom='#61834c';baseStats.Venom={hp:96,ap:20,attack:19,defense:8,magic:10,speed:16};
 colors.Michou='#a06a35';baseStats.Michou={hp:92,ap:28,attack:21,defense:7,magic:8,speed:18};
 const weaponTypes={Shadow:'sword',Astro:'staff',Venom:'dagger',Michou:'bow',Archer:'bow'};

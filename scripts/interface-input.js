@@ -107,9 +107,9 @@ function battleHelp(element){
  const heroName=h=>h?tr(h.name,HERO_AR[h.name]||h.name):tr('No eligible companion','لا يوجد رفيق مناسب');
  let target;
  if(item){
-  const eligible=item.resource==='ap'?state.party.filter(h=>h.hp>0):state.party;
-  const h=eligible.slice().sort((a,c)=>a[item.resource]/heroStats(a)[item.resource]-c[item.resource]/heroStats(c)[item.resource])[0];
-  target=item.all?tr('All companions, including fallen allies.','كل الرفاق، بمن فيهم الساقطون.'):!b?.kind?heroName(state.party[0]):tr('Automatically: ','تلقائيًا: ')+heroName(h)+tr(item.resource==='ap'?' (lowest AP percentage).':' (lowest HP percentage).',item.resource==='ap'?' (أقل نسبة طاقة).':' (أقل نسبة صحة).');
+  const [recipient]=battleRemedyTargets(item);
+  target=item.all?tr('All living allies who need healing.','كل الرفاق الأحياء الذين يحتاجون إلى الشفاء.'):
+   !b?.kind?heroName(state.party[0]):tr('Automatically: ','تلقائيًا: ')+heroName(recipient);
  }else if(s.kind==='shield')target=b?.kind?tr('All living companions.','كل الرفاق الأحياء.'):heroName(state.party[0]);
  else if(s.kind==='heal')target=heroName(state.party.filter(h=>h.hp>0&&h.hp<heroStats(h).hp).sort((a,c)=>a.hp/heroStats(a).hp-c.hp/heroStats(c).hp)[0])+tr(' (living ally with lowest HP percentage).',' (الرفيق الحي صاحب أقل نسبة صحة).');
  else target=s.all?tr('All living enemies.','كل الأعداء الأحياء.'):tr('Selected enemy','العدو المحدد');
@@ -170,10 +170,13 @@ document.addEventListener('keydown',event=>{
 
 // Essential statistics, optional equipment/skills, and a shared medicine bag.
 function statsEscape(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function statsRemedyTargets(item,index=state.statsTarget||0){return item.all?state.party:[state.party[index]].filter(Boolean)}
+function statsRemedyTargets(item,index=state.statsTarget||0){
+ const selected=item.all?state.party:[state.party[index]];
+ return selected.filter(hero=>hero&&canReceiveRemedy(item,hero));
+}
 function canUseStatsRemedy(id){
  const item=REMEDIES[id];if(!item||remedyCount(id)<=0)return false;
- return statsRemedyTargets(item).some(h=>(item.resource==='hp'||h.hp>0)&&h[item.resource]<heroStats(h)[item.resource]);
+ return statsRemedyTargets(item).length>0;
 }
 
 function partyPixelIcon(kind,muted=false){
@@ -217,7 +220,7 @@ function partyBagHTML(){
    return '<div class="party-bag-item" title="'+statsEscape(gearBonusText(g))+'">'+partyPixelIcon(g.type||g.slot)+'<span>'+statsEscape(tr(g.en,g.ar))+(equipped?'<small>'+tr('Equipped','مجهّز')+'</small>':'')+'</span></div>'
   }).join('')||'<p>'+tr('No equipment in the bag.','لا توجد تجهيزات في الحقيبة.')+'</p>')+'</div></section>'
  }).join('');
- return '<section class="party-bag"><h3 class="party-section-name">'+tr('Use items on','استخدم الأغراض على')+'</h3><div class="party-bag-targets">'+targets+'</div><section class="party-herbs"><h3>'+tr('HERBS','الأعشاب')+'</h3><div id="stats-remedy-list"></div></section><p class="party-bag-note">'+tr('Select a companion, then an herb. Herbs that affect everyone are shared by the whole party.','اختر رفيقًا ثم عشبة. الأعشاب الجماعية تؤثر في الفريق كله.')+(state.statsReturn==='battle'?tr(' Using an item takes one turn.',' استخدام الغرض يستهلك دورًا.'):'')+'</p><h3 class="party-section-name">'+tr('Owned equipment','التجهيزات المملوكة')+'</h3><div class="party-bag-equipment">'+gear+'</div></section>'
+ return '<section class="party-bag"><h3 class="party-section-name">'+tr('Use items on','استخدم الأغراض على')+'</h3><div class="party-bag-targets">'+targets+'</div><section class="party-herbs"><h3>'+tr('REMEDIES','العلاجات')+'</h3><div id="stats-remedy-list"></div></section><p class="party-bag-note">'+tr('Select a companion, then a remedy. Party remedies heal living allies.','اختر رفيقًا ثم علاجًا. العلاجات الجماعية تشفي الرفاق الأحياء.')+(state.statsReturn==='battle'?tr(' Using an item takes one turn.',' استخدام الغرض يستهلك دورًا.'):'')+'</p><h3 class="party-section-name">'+tr('Owned equipment','التجهيزات المملوكة')+'</h3><div class="party-bag-equipment">'+gear+'</div></section>'
 }
 function switchPartyTab(tab,focus=false){
  if(state.mode!=='stats'||!['overview','skills','bag'].includes(tab))return;
@@ -244,21 +247,25 @@ function renderPartyStats(message=''){
 
 function renderStatsRemedyList(){
  const list=$('stats-remedy-list');list.replaceChildren();
- const names={herb:['Healing','شفاء'],blue:['Blue','زرقاء'],vital:['Vital','حيوية'],azure:['Azure','لازورد'],dawnleaf:['Dawnleaf','ورقة الفجر']};
+ const names={herb:['Healing','شفاء'],blue:['Blue','زرقاء'],vital:['Vital','حيوية'],azure:['Azure','لازورد'],dawnleaf:['Dawnleaf','ورقة الفجر'],emberFeather:['Ember Feather','ريشة الجمرة']};
  Object.entries(REMEDIES).forEach(([id,item])=>{
   const button=document.createElement('button');button.type='button';button.className='stats-remedy'+(remedyCount(id)===0?' depleted':'');button.dataset.item=id;button.disabled=!canUseStatsRemedy(id);
-  const detail=tr(item.en,item.ar)+' · +'+item.heal+' '+tr(item.resource==='hp'?'HP':'AP',item.resource==='hp'?'صحة':'طاقة')+(item.all?tr(' · Everyone',' · الجميع'):'');
+  const detail=tr(item.en,item.ar)+' · '+remedyDetail(item);
   button.title=detail;button.setAttribute('aria-label',detail+' · '+remedyCount(id));
-  button.innerHTML=partyPixelIcon(id)+'<span>'+tr(...(names[id]||[item.en,item.ar]))+'</span><strong>'+remedyCount(id)+'</strong><small class="party-remedy-effect">+'+item.heal+' '+tr(item.resource==='hp'?'HP':'AP',item.resource==='hp'?'صحة':'طاقة')+(item.all?tr(' · All',' · الجميع'):'')+'</small>';
+  button.innerHTML=partyPixelIcon(id)+'<span>'+tr(...(names[id]||[item.en,item.ar]))+'</span><strong>'+remedyCount(id)+'</strong><small class="party-remedy-effect">+'+item.heal+' '+tr(item.resource==='hp'?'HP':'AP',item.resource==='hp'?'صحة':'طاقة')+(item.revive?tr(' · Revive',' · إحياء'):item.all?tr(' · Living allies',' · الرفاق الأحياء'):'')+'</small>';
   button.addEventListener('click',()=>useStatsRemedy(id));list.appendChild(button)
  })
 }
 
 function useStatsRemedy(id){
  if(state.mode!=='stats'||!canUseStatsRemedy(id))return false;
- const inBattle=state.statsReturn==='battle',b=state.battle;if(inBattle&&(!b?.kind||b.busy))return false;
- const item=REMEDIES[id],targets=statsRemedyTargets(item).filter(h=>item.resource==='hp'||h.hp>0);
- const recovered=targets.map(h=>{const before=h[item.resource];h[item.resource]=Math.min(heroStats(h)[item.resource],before+item.heal);return speakerLabel(h.name)+' +'+(h[item.resource]-before)+' '+tr(item.resource==='hp'?'HP':'MP',item.resource==='hp'?'صحة':'مانا')});
+ const inBattle=state.statsReturn==='battle',b=state.battle;if(inBattle&&(!b?.kind||b.duel||b.busy))return false;
+ const item=REMEDIES[id],targets=statsRemedyTargets(item);
+ const recovered=targets.map(hero=>{
+  const amount=applyRemedy(item,hero);
+  if(inBattle&&item.resource==='hp')showBattleHealing(state.party.indexOf(hero),amount);
+  return speakerLabel(hero.name)+' +'+amount+' '+statLabel(item.resource);
+ });
  setRemedyCount(id,remedyCount(id)-1);battleSfx('shield');const message=tr(item.en,item.ar)+' · '+recovered.join(' · ');
  if(inBattle){$('stats-screen').classList.add('hidden');state.mode='battle';state.battleMenu='main';b.keyboardTarget=null;b.busy=true;setBattleMessage(message);renderCommands();updateStats();battleDelay(afterHeroAction,800)}
  else renderPartyStats(message);

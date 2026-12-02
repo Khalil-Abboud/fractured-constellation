@@ -137,6 +137,7 @@ const startupImages = [
  "items/chart.png",
  "items/dagger.png",
  "items/dawnleaf.png",
+ "items/emberFeather.png",
  "items/gloves.png",
  "items/gold-coins.png",
  "items/helmet.png",
